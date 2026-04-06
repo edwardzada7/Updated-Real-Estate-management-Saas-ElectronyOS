@@ -6,7 +6,10 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle } from 'lucide-react'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
@@ -14,6 +17,15 @@ export default function ResidentDashboard() {
   const [charges, setCharges] = useState([])
   const [totalDue, setTotalDue] = useState(0)
   const [loading, setLoading] = useState(true)
+  
+  // Visitor code state
+  const [visitorName, setVisitorName] = useState('')
+  const [duration, setDuration] = useState('2')
+  const [generatedCode, setGeneratedCode] = useState(null)
+  const [codeExpiry, setCodeExpiry] = useState(null)
+  const [generatingCode, setGeneratingCode] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
+  
   const router = useRouter()
   const supabase = createClient()
 
@@ -63,6 +75,60 @@ export default function ResidentDashboard() {
 
     fetchData()
   }, [supabase])
+
+  // Generate random 5-digit code
+  const generateCode = () => {
+    return Math.floor(10000 + Math.random() * 90000).toString()
+  }
+
+  // Handle visitor code submission
+  const handleGenerateVisitorCode = async (e) => {
+    e.preventDefault()
+    
+    if (!visitorName.trim() || !profile?.estate_id) return
+    
+    setGeneratingCode(true)
+    
+    try {
+      const code = generateCode()
+      const now = new Date()
+      const hoursToAdd = parseInt(duration)
+      const expiresAt = new Date(now.getTime() + hoursToAdd * 60 * 60 * 1000)
+      
+      const { error } = await supabase
+        .from('visitor_codes')
+        .insert({
+          user_id: profile.id,
+          estate_id: profile.estate_id,
+          visitor_name: visitorName.trim(),
+          code: code,
+          expires_at: expiresAt.toISOString(),
+          used: false
+        })
+      
+      if (error) {
+        console.error('Error creating visitor code:', error)
+        alert('Failed to generate code. Please try again.')
+      } else {
+        setGeneratedCode(code)
+        setCodeExpiry(expiresAt)
+        setVisitorName('')
+      }
+    } catch (err) {
+      console.error('Error:', err)
+    }
+    
+    setGeneratingCode(false)
+  }
+
+  // Copy code to clipboard
+  const copyCode = () => {
+    if (generatedCode) {
+      navigator.clipboard.writeText(generatedCode)
+      setCodeCopied(true)
+      setTimeout(() => setCodeCopied(false), 2000)
+    }
+  }
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -164,26 +230,81 @@ export default function ResidentDashboard() {
             </CardContent>
           </Card>
 
-          {/* Quick Actions Card */}
-          <Card>
+          {/* Visitor Code Generator Card */}
+          <Card className={userStatus === 'restricted' ? 'opacity-60' : ''}>
             <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
-              <CardDescription>Common tasks</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5" />
+                Visitor Code
+              </CardTitle>
+              <CardDescription>Generate access code for visitors</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <Button 
-                variant="outline" 
-                className="w-full justify-start"
-                disabled={userStatus === 'restricted'}
-              >
-                Submit Maintenance Request
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
-                View Announcements
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
-                Contact Management
-              </Button>
+            <CardContent>
+              {!profile?.estate_id ? (
+                <p className="text-sm text-muted-foreground">
+                  You need to be assigned to an estate to generate visitor codes.
+                </p>
+              ) : userStatus === 'restricted' ? (
+                <p className="text-sm text-red-600">
+                  Feature disabled due to outstanding payments.
+                </p>
+              ) : (
+                <form onSubmit={handleGenerateVisitorCode} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="visitorName">Visitor Name</Label>
+                    <Input
+                      id="visitorName"
+                      placeholder="Enter visitor name"
+                      value={visitorName}
+                      onChange={(e) => setVisitorName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="duration">Valid For</Label>
+                    <Select value={duration} onValueChange={setDuration}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select duration" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2">2 Hours</SelectItem>
+                        <SelectItem value="6">6 Hours</SelectItem>
+                        <SelectItem value="24">1 Day</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={generatingCode}>
+                    {generatingCode ? 'Generating...' : 'Generate Code'}
+                  </Button>
+                </form>
+              )}
+
+              {/* Display Generated Code */}
+              {generatedCode && (
+                <div className="mt-4 p-4 rounded-lg bg-green-50 border border-green-200">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-green-800">Generated Code</span>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={copyCode}
+                      className="h-8 px-2"
+                    >
+                      {codeCopied ? (
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                  <div className="text-3xl font-mono font-bold text-green-700 tracking-widest text-center">
+                    {generatedCode}
+                  </div>
+                  <p className="text-xs text-green-600 mt-2 text-center">
+                    Expires: {codeExpiry?.toLocaleString()}
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
