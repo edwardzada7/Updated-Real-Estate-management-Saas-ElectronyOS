@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
@@ -41,6 +41,7 @@ export default function AdminDashboard() {
   // Estate settings state
   const [estateRules, setEstateRules] = useState('')
   const [electricityTariff, setElectricityTariff] = useState('')
+  const [serviceCharge, setServiceCharge] = useState('')
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSaved, setSettingsSaved] = useState(false)
 
@@ -74,6 +75,7 @@ export default function AdminDashboard() {
         if (estateData) {
           setEstateRules(estateData.rules || '')
           setElectricityTariff(estateData.electricity_tariff?.toString() || '')
+          setServiceCharge(estateData.service_charge?.toString() || '')
         }
 
         // Fetch users in this estate
@@ -243,7 +245,8 @@ export default function AdminDashboard() {
         .from('estates')
         .update({
           rules: estateRules,
-          electricity_tariff: electricityTariff ? parseFloat(electricityTariff) : null
+          electricity_tariff: electricityTariff ? parseFloat(electricityTariff) : null,
+          service_charge: serviceCharge ? parseFloat(serviceCharge) : null
         })
         .eq('id', estate.id)
 
@@ -623,12 +626,38 @@ export default function AdminDashboard() {
                   </p>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="serviceCharge" className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4" />
+                    Service Charge
+                  </Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₦</span>
+                    <Input
+                      id="serviceCharge"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={serviceCharge}
+                      onChange={(e) => setServiceCharge(e.target.value)}
+                      className="pl-8"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Monthly service charge per resident
+                  </p>
+                </div>
+
                 {/* Current Values Display */}
                 {estate && (
                   <div className="p-3 rounded-lg bg-muted/50 space-y-1">
                     <p className="text-sm font-medium">Current Values:</p>
                     <p className="text-sm text-muted-foreground">
-                      Tariff: {estate.electricity_tariff ? `₦${estate.electricity_tariff.toLocaleString()}/unit` : 'Not set'}
+                      Tariff: {estate.electricity_tariff ? `₦${Number(estate.electricity_tariff).toLocaleString()}/unit` : 'Not set'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Service Charge: {estate.service_charge ? `₦${Number(estate.service_charge).toLocaleString()}` : 'Not set'}
                     </p>
                   </div>
                 )}
