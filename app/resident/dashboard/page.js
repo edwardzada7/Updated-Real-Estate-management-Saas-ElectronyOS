@@ -24,6 +24,7 @@ export default function ResidentDashboard() {
   const [generatedCode, setGeneratedCode] = useState(null)
   const [codeExpiry, setCodeExpiry] = useState(null)
   const [codeVisitorName, setCodeVisitorName] = useState('')
+  const [codeDuration, setCodeDuration] = useState('')
   const [generatingCode, setGeneratingCode] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   
@@ -96,6 +97,9 @@ export default function ResidentDashboard() {
       const hoursToAdd = parseInt(duration)
       const expiresAt = new Date(now.getTime() + hoursToAdd * 60 * 60 * 1000)
       
+      // Determine duration label
+      const durationLabel = hoursToAdd === 24 ? '1 day' : `${hoursToAdd} hours`
+      
       const { error } = await supabase
         .from('visitor_codes')
         .insert({
@@ -103,6 +107,7 @@ export default function ResidentDashboard() {
           estate_id: profile.estate_id,
           visitor_name: visitorName.trim(),
           code: code,
+          duration: durationLabel,
           expires_at: expiresAt.toISOString(),
           used: false
         })
@@ -114,6 +119,7 @@ export default function ResidentDashboard() {
         setGeneratedCode(code)
         setCodeExpiry(expiresAt)
         setCodeVisitorName(visitorName.trim())
+        setCodeDuration(durationLabel)
         setVisitorName('')
       }
     } catch (err) {
@@ -309,8 +315,14 @@ export default function ResidentDashboard() {
                       <span className="text-2xl font-mono font-bold text-green-700 tracking-widest">{generatedCode}</span>
                     </div>
                     <div className="flex justify-between items-center">
+                      <span className="text-sm text-green-700">Duration:</span>
+                      <span className="font-medium text-green-800">{codeDuration}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
                       <span className="text-sm text-green-700">Expires:</span>
-                      <span className="text-sm font-medium text-green-800">{codeExpiry?.toLocaleString()}</span>
+                      <span className="font-medium text-green-800">
+                        {codeExpiry?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
                   </div>
                 </div>
