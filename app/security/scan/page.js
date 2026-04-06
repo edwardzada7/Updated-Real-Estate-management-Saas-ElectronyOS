@@ -8,15 +8,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { ShieldCheck, LogOut, Scan, Clock, CheckCircle, AlertTriangle } from 'lucide-react'
+import { ShieldCheck, LogOut, Scan, Clock, CheckCircle, XCircle, AlertTriangle, User } from 'lucide-react'
 
 export default function SecurityScan() {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [scanId, setScanId] = useState('')
-  const [scanResult, setScanResult] = useState(null)
-  const [recentScans, setRecentScans] = useState([])
+  
+  // Verification state
+  const [codeInput, setCodeInput] = useState('')
+  const [verifying, setVerifying] = useState(false)
+  const [verificationResult, setVerificationResult] = useState(null)
+  const [recentVerifications, setRecentVerifications] = useState([])
+  
   const router = useRouter()
   const supabase = createClient()
 
@@ -40,20 +44,101 @@ export default function SecurityScan() {
     getUser()
   }, [supabase])
 
-  const handleScan = () => {
-    if (!scanId.trim()) return
+  // Verify visitor code
+  const handleVerifyCode = async (e) => {
+    e.preventDefault()
     
-    // Simulate scan result
-    const result = {
-      id: scanId,
-      status: 'valid',
-      name: 'John Doe',
-      unit: 'A-101',
-      timestamp: new Date().toLocaleString(),
+    if (!codeInput.trim() || !profile?.estate_id) return
+    
+    setVerifying(true)
+    setVerificationResult(null)
+    
+    try {
+      // Fetch visitor code matching code and estate_id
+      const { data: visitorCode, error } = await supabase
+        .from('visitor_codes')
+        .select('id, visitor_name, code, expires_at, used, user_id')
+        .eq('code', codeInput.trim())
+        .eq('estate_id', profile.estate_id)
+        .single()
+
+      const now = new Date()
+      let result = null
+
+      if (error || !visitorCode) {
+        // Code not found
+        result = {
+          status: 'denied',
+          reason: 'Invalid Code',
+          message: 'This code does not exist or is not valid for this estate.',
+          code: codeInput.trim(),
+          timestamp: now,
+        }
+      } else if (new Date(visitorCode.expires_at) < now) {
+        // Code expired
+        result = {
+          status: 'denied',
+          reason: 'Code Expired',
+          message: `This code expired on ${new Date(visitorCode.expires_at).toLocaleString()}`,
+          visitorName: visitorCode.visitor_name,
+          expiresAt: visitorCode.expires_at,
+          code: codeInput.trim(),
+          timestamp: now,
+        }
+      } else if (visitorCode.used) {
+        // Code already used
+        result = {
+          status: 'denied',
+          reason: 'Already Used',
+          message: 'This code has already been used for entry.',
+          visitorName: visitorCode.visitor_name,
+          expiresAt: visitorCode.expires_at,
+          code: codeInput.trim(),
+          timestamp: now,
+        }
+      } else {
+        // Access granted - mark code as used
+        const { error: updateError } = await supabase
+          .from('visitor_codes')
+          .update({ used: true })
+          .eq('id', visitorCode.id)
+
+        if (updateError) {
+          console.error('Error updating code:', updateError)
+        }
+
+        result = {
+          status: 'granted',
+          reason: 'Access Granted',
+          message: 'Visitor verified successfully. Allow entry.',
+          visitorName: visitorCode.visitor_name,
+          expiresAt: visitorCode.expires_at,
+          code: codeInput.trim(),
+          timestamp: now,
+        }
+      }
+
+      setVerificationResult(result)
+      setRecentVerifications(prev => [result, ...prev].slice(0, 10))
+      setCodeInput('')
+      
+    } catch (err) {
+      console.error('Verification error:', err)
+      setVerificationResult({
+        status: 'denied',
+        reason: 'Error',
+        message: 'An error occurred during verification. Please try again.',
+        code: codeInput.trim(),
+        timestamp: new Date(),
+      })
     }
-    setScanResult(result)
-    setRecentScans(prev => [result, ...prev].slice(0, 5))
-    setScanId('')
+    
+    setVerifying(false)
+  }
+
+  // Clear result after viewing
+  const clearResult = () => {
+    setVerificationResult(null)
   }
 
   const handleLogout = async () => {
@@ -75,7 +160,7 @@ export default function SecurityScan() {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">Security Portal</h1>
+            <h1 className="text-xl font-bold">Security Gate</h1>
           </div>
           <Button variant="outline" onClick={handleLogout}>
             <LogOut className="h-4 w-4 mr-2" />
@@ -95,80 +180,193 @@ export default function SecurityScan() {
           </Alert>
         )}
 
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold">Welcome, {profile?.full_name || 'Security'}!</h2>
-          <p className="text-muted-foreground">Access verification and monitoring station.</p>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Scan className="h-5 w-5" />
-                ID Scanner
-              </CardTitle>
-              <CardDescription>Verify resident or visitor access</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="scanId">Enter ID or Badge Number</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="scanId"
-                    placeholder="Enter ID..."
-                    value={scanId}
-                    onChange={(e) => setScanId(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleScan()}
-                  />
-                  <Button onClick={handleScan}>
-                    <Scan className="h-4 w-4 mr-2" />
-                    Scan
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Verification Panel */}
+          <div className="space-y-6">
+            {/* Code Input Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Scan className="h-5 w-5" />
+                  Verify Visitor Code
+                </CardTitle>
+                <CardDescription>Enter the 5-digit visitor code</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleVerifyCode} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="codeInput">Visitor Code</Label>
+                    <Input
+                      id="codeInput"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={5}
+                      placeholder="Enter 5-digit code"
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, ''))}
+                      className="text-2xl text-center font-mono tracking-widest h-14"
+                      disabled={!profile?.estate_id}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <Button 
+                    type="submit" 
+                    className="w-full h-12 text-lg"
+                    disabled={verifying || codeInput.length !== 5 || !profile?.estate_id}
+                  >
+                    {verifying ? (
+                      <span className="flex items-center gap-2">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        Verifying...
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <Scan className="h-5 w-5" />
+                        Verify Code
+                      </span>
+                    )}
                   </Button>
-                </div>
-              </div>
+                </form>
+              </CardContent>
+            </Card>
 
-              {scanResult && (
-                <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                  <div className="flex items-center gap-2 mb-2">
-                    <CheckCircle className="h-5 w-5 text-green-600" />
-                    <span className="font-medium text-green-800">Access Granted</span>
-                  </div>
-                  <div className="text-sm text-green-700 space-y-1">
-                    <p><span className="font-medium">Name:</span> {scanResult.name}</p>
-                    <p><span className="font-medium">Unit:</span> {scanResult.unit}</p>
-                    <p><span className="font-medium">ID:</span> {scanResult.id}</p>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+            {/* Verification Result */}
+            {verificationResult && (
+              <Card className={`border-2 ${
+                verificationResult.status === 'granted' 
+                  ? 'border-green-500 bg-green-50' 
+                  : 'border-red-500 bg-red-50'
+              }`}>
+                <CardContent className="pt-6">
+                  <div className="text-center">
+                    {verificationResult.status === 'granted' ? (
+                      <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-4" />
+                    ) : (
+                      <XCircle className="h-16 w-16 text-red-600 mx-auto mb-4" />
+                    )}
+                    
+                    <h2 className={`text-2xl font-bold mb-2 ${
+                      verificationResult.status === 'granted' ? 'text-green-800' : 'text-red-800'
+                    }`}>
+                      {verificationResult.reason}
+                    </h2>
+                    
+                    <p className={`mb-4 ${
+                      verificationResult.status === 'granted' ? 'text-green-700' : 'text-red-700'
+                    }`}>
+                      {verificationResult.message}
+                    </p>
 
+                    {/* Visitor Details */}
+                    <div className={`rounded-lg p-4 ${
+                      verificationResult.status === 'granted' ? 'bg-green-100' : 'bg-red-100'
+                    }`}>
+                      {verificationResult.visitorName && (
+                        <div className="flex justify-between items-center mb-2">
+                          <span className={verificationResult.status === 'granted' ? 'text-green-700' : 'text-red-700'}>
+                            <User className="h-4 w-4 inline mr-1" />
+                            Visitor:
+                          </span>
+                          <span className={`font-semibold ${
+                            verificationResult.status === 'granted' ? 'text-green-800' : 'text-red-800'
+                          }`}>
+                            {verificationResult.visitorName}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center mb-2">
+                        <span className={verificationResult.status === 'granted' ? 'text-green-700' : 'text-red-700'}>
+                          Code:
+                        </span>
+                        <span className={`font-mono font-semibold ${
+                          verificationResult.status === 'granted' ? 'text-green-800' : 'text-red-800'
+                        }`}>
+                          {verificationResult.code}
+                        </span>
+                      </div>
+                      {verificationResult.expiresAt && (
+                        <div className="flex justify-between items-center">
+                          <span className={verificationResult.status === 'granted' ? 'text-green-700' : 'text-red-700'}>
+                            <Clock className="h-4 w-4 inline mr-1" />
+                            Expires:
+                          </span>
+                          <span className={`font-semibold ${
+                            verificationResult.status === 'granted' ? 'text-green-800' : 'text-red-800'
+                          }`}>
+                            {new Date(verificationResult.expiresAt).toLocaleString()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <Button 
+                      variant="outline" 
+                      onClick={clearResult} 
+                      className="mt-4"
+                    >
+                      Clear & Scan Next
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Recent Verifications */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
-                Recent Scans
+                Recent Verifications
               </CardTitle>
-              <CardDescription>Latest access verifications</CardDescription>
+              <CardDescription>Latest access checks</CardDescription>
             </CardHeader>
             <CardContent>
-              {recentScans.length === 0 ? (
-                <p className="text-muted-foreground text-center py-8">
-                  No scans recorded yet
-                </p>
+              {recentVerifications.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Scan className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                  <p>No verifications yet</p>
+                </div>
               ) : (
-                <div className="space-y-3">
-                  {recentScans.map((scan, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                      <div>
-                        <p className="font-medium">{scan.name}</p>
-                        <p className="text-sm text-muted-foreground">ID: {scan.id} | Unit: {scan.unit}</p>
+                <div className="space-y-3 max-h-[500px] overflow-y-auto">
+                  {recentVerifications.map((verification, index) => (
+                    <div 
+                      key={index} 
+                      className={`flex items-center justify-between p-3 rounded-lg border ${
+                        verification.status === 'granted' 
+                          ? 'bg-green-50 border-green-200' 
+                          : 'bg-red-50 border-red-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        {verification.status === 'granted' ? (
+                          <CheckCircle className="h-5 w-5 text-green-600" />
+                        ) : (
+                          <XCircle className="h-5 w-5 text-red-600" />
+                        )}
+                        <div>
+                          <p className={`font-medium ${
+                            verification.status === 'granted' ? 'text-green-800' : 'text-red-800'
+                          }`}>
+                            {verification.visitorName || 'Unknown'}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Code: {verification.code}
+                          </p>
+                        </div>
                       </div>
                       <div className="text-right">
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                          Valid
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                          verification.status === 'granted' 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {verification.reason}
                         </span>
-                        <p className="text-xs text-muted-foreground mt-1">{scan.timestamp}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {verification.timestamp.toLocaleTimeString()}
+                        </p>
                       </div>
                     </div>
                   ))}
