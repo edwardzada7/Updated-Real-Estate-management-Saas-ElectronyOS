@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap } from 'lucide-react'
+import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
   const [user, setUser] = useState(null)
@@ -37,6 +38,12 @@ export default function AdminDashboard() {
   const [selectedUserId, setSelectedUserId] = useState('')
   const [assigningUser, setAssigningUser] = useState(false)
 
+  // Estate settings state
+  const [estateRules, setEstateRules] = useState('')
+  const [electricityTariff, setElectricityTariff] = useState('')
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [settingsSaved, setSettingsSaved] = useState(false)
+
   const router = useRouter()
   const supabase = createClient()
 
@@ -62,6 +69,12 @@ export default function AdminDashboard() {
           .eq('id', profileData.estate_id)
           .single()
         setEstate(estateData)
+        
+        // Set estate settings for editing
+        if (estateData) {
+          setEstateRules(estateData.rules || '')
+          setElectricityTariff(estateData.electricity_tariff?.toString() || '')
+        }
 
         // Fetch users in this estate
         const { data: estateUsers } = await supabase
@@ -217,6 +230,34 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error('Error removing user:', err)
     }
+  }
+
+  // Save estate settings
+  const handleSaveSettings = async () => {
+    if (!estate?.id) return
+    setSavingSettings(true)
+    setSettingsSaved(false)
+
+    try {
+      const { error } = await supabase
+        .from('estates')
+        .update({
+          rules: estateRules,
+          electricity_tariff: electricityTariff ? parseFloat(electricityTariff) : null
+        })
+        .eq('id', estate.id)
+
+      if (error) {
+        console.error('Error saving settings:', error)
+        alert('Failed to save settings')
+      } else {
+        setSettingsSaved(true)
+        setTimeout(() => setSettingsSaved(false), 3000)
+      }
+    } catch (err) {
+      console.error('Error:', err)
+    }
+    setSavingSettings(false)
   }
 
   const handleLogout = async () => {
@@ -526,6 +567,87 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Estate Settings Section */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Estate Settings
+            </CardTitle>
+            <CardDescription>Manage rules and tariffs for your estate</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Rules & Terms */}
+              <div className="space-y-2">
+                <Label htmlFor="rules" className="flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Rules & Terms
+                </Label>
+                <Textarea
+                  id="rules"
+                  placeholder="Enter estate rules and terms..."
+                  value={estateRules}
+                  onChange={(e) => setEstateRules(e.target.value)}
+                  rows={6}
+                  className="resize-none"
+                />
+                <p className="text-xs text-muted-foreground">
+                  These rules will be visible to all residents
+                </p>
+              </div>
+
+              {/* Electricity Tariff */}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="tariff" className="flex items-center gap-2">
+                    <Zap className="h-4 w-4" />
+                    Electricity Tariff
+                  </Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₦</span>
+                    <Input
+                      id="tariff"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={electricityTariff}
+                      onChange={(e) => setElectricityTariff(e.target.value)}
+                      className="pl-8"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Price per unit of electricity (₦/unit)
+                  </p>
+                </div>
+
+                {/* Current Values Display */}
+                {estate && (
+                  <div className="p-3 rounded-lg bg-muted/50 space-y-1">
+                    <p className="text-sm font-medium">Current Values:</p>
+                    <p className="text-sm text-muted-foreground">
+                      Tariff: {estate.electricity_tariff ? `₦${estate.electricity_tariff.toLocaleString()}/unit` : 'Not set'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center gap-4">
+              <Button onClick={handleSaveSettings} disabled={savingSettings}>
+                {savingSettings ? 'Saving...' : 'Save Settings'}
+              </Button>
+              {settingsSaved && (
+                <span className="flex items-center gap-1 text-sm text-green-600">
+                  <CheckCircle className="h-4 w-4" />
+                  Settings saved successfully
+                </span>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </main>
     </div>
   )
