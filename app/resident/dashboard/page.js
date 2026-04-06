@@ -35,19 +35,27 @@ export default function ResidentDashboard() {
           .single()
         setProfile(profileData)
 
-        // Fetch pending charges for the user
-        const { data: chargesData } = await supabase
-          .from('charges')
-          .select('id, title, amount, status, created_at')
-          .eq('user_id', user.id)
-          .eq('status', 'pending')
-          .order('created_at', { ascending: false })
+        // Fetch pending charges using profile.id and estate_id
+        if (profileData) {
+          let chargesQuery = supabase
+            .from('charges')
+            .select('id, title, amount, status, created_at')
+            .eq('user_id', profileData.id)
+            .eq('status', 'pending')
 
-        if (chargesData) {
-          setCharges(chargesData)
-          // Calculate total due
-          const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
-          setTotalDue(total)
+          // Filter by estate_id if user has one assigned
+          if (profileData.estate_id) {
+            chargesQuery = chargesQuery.eq('estate_id', profileData.estate_id)
+          }
+
+          const { data: chargesData } = await chargesQuery.order('created_at', { ascending: false })
+
+          if (chargesData) {
+            setCharges(chargesData)
+            // Calculate total due
+            const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
+            setTotalDue(total)
+          }
         }
       }
       setLoading(false)
