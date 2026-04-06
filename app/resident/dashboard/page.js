@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Home, LogOut, User } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Home, LogOut, User, AlertTriangle } from 'lucide-react'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
@@ -20,9 +21,10 @@ export default function ResidentDashboard() {
       
       if (user) {
         setUser(user)
+        // Fetch profile with role and estate_id
         const { data: profileData } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, email, full_name, role, estate_id, created_at')
           .eq('id', user.id)
           .single()
         setProfile(profileData)
@@ -62,6 +64,16 @@ export default function ResidentDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Estate Assignment Warning */}
+        {profile && !profile.estate_id && (
+          <Alert className="mb-6 border-yellow-500 bg-yellow-50">
+            <AlertTriangle className="h-4 w-4 text-yellow-600" />
+            <AlertDescription className="text-yellow-800">
+              You are not assigned to an estate yet. Please contact your administrator.
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <Card>
             <CardHeader>
@@ -76,6 +88,7 @@ export default function ResidentDashboard() {
                 <p><span className="font-medium">Name:</span> {profile?.full_name || 'N/A'}</p>
                 <p><span className="font-medium">Email:</span> {user?.email}</p>
                 <p><span className="font-medium">Role:</span> <span className="capitalize">{profile?.role || 'resident'}</span></p>
+                <p><span className="font-medium">Estate ID:</span> {profile?.estate_id || <span className="text-muted-foreground">Not assigned</span>}</p>
               </div>
             </CardContent>
           </Card>

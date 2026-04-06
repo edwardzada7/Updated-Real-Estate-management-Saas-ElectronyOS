@@ -24,6 +24,36 @@ export default function RegisterPage() {
   const router = useRouter()
   const supabase = createClient()
 
+  // Helper function to ensure profile exists
+  const ensureProfileExists = async (userId, userEmail, userName, userRole) => {
+    // Check if profile exists
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', userId)
+      .single()
+
+    if (!existingProfile) {
+      // Create profile if it doesn't exist
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          id: userId,
+          email: userEmail,
+          full_name: userName,
+          role: userRole,
+          estate_id: null,
+          created_at: new Date().toISOString(),
+        })
+
+      if (profileError) {
+        console.error('Profile creation error:', profileError)
+        return false
+      }
+    }
+    return true
+  }
+
   const handleRegister = async (e) => {
     e.preventDefault()
     setError('')
@@ -62,20 +92,8 @@ export default function RegisterPage() {
       }
 
       if (data.user) {
-        // Create profile entry
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert({
-            id: data.user.id,
-            email: email,
-            full_name: fullName,
-            role: role,
-            created_at: new Date().toISOString(),
-          })
-
-        if (profileError) {
-          console.error('Profile creation error:', profileError)
-        }
+        // Ensure profile exists in profiles table
+        await ensureProfileExists(data.user.id, email, fullName, role)
 
         // Check if email confirmation is required
         if (data.user.identities?.length === 0) {

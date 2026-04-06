@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Shield, LogOut, Users, Settings, BarChart3 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle } from 'lucide-react'
 
 export default function AdminDashboard() {
   const [user, setUser] = useState(null)
@@ -21,9 +22,10 @@ export default function AdminDashboard() {
       
       if (user) {
         setUser(user)
+        // Fetch profile with role and estate_id
         const { data: profileData } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, email, full_name, role, estate_id, created_at')
           .eq('id', user.id)
           .single()
         setProfile(profileData)
@@ -76,6 +78,16 @@ export default function AdminDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Estate Assignment Warning */}
+        {profile && !profile.estate_id && (
+          <Alert className="mb-6 border-yellow-500 bg-yellow-50">
+            <AlertTriangle className="h-4 w-4 text-yellow-600" />
+            <AlertDescription className="text-yellow-800">
+              You are not assigned to an estate yet. Please contact your administrator.
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="mb-6">
           <h2 className="text-2xl font-bold">Welcome, {profile?.full_name || 'Admin'}!</h2>
           <p className="text-muted-foreground">Manage your community from here.</p>

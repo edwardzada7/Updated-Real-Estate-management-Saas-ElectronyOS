@@ -19,6 +19,30 @@ export default function LoginPage() {
   const router = useRouter()
   const supabase = createClient()
 
+  // Helper function to ensure profile exists
+  const ensureProfileExists = async (userId, userEmail) => {
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('id, role, estate_id')
+      .eq('id', userId)
+      .single()
+
+    if (!existingProfile) {
+      // Create profile if it doesn't exist
+      await supabase
+        .from('profiles')
+        .insert({
+          id: userId,
+          email: userEmail,
+          role: 'resident',
+          estate_id: null,
+          created_at: new Date().toISOString(),
+        })
+      return { role: 'resident', estate_id: null }
+    }
+    return existingProfile
+  }
+
   const handleLogin = async (e) => {
     e.preventDefault()
     setError('')
@@ -37,13 +61,8 @@ export default function LoginPage() {
       }
 
       if (data.user) {
-        // Get user role from profiles
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.user.id)
-          .single()
-
+        // Fetch user profile with role and estate_id (create if not exists)
+        const profile = await ensureProfileExists(data.user.id, data.user.email)
         const role = profile?.role || 'resident'
 
         // Redirect based on role
