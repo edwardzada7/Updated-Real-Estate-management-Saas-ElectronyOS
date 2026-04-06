@@ -28,7 +28,7 @@ export default function LoginPage() {
       .single()
 
     if (!existingProfile) {
-      // Create profile if it doesn't exist
+      // Create profile if it doesn't exist (default to resident, no estate)
       await supabase
         .from('profiles')
         .insert({
