@@ -9,11 +9,12 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle } from 'lucide-react'
+import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2 } from 'lucide-react'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [estate, setEstate] = useState(null)
   const [charges, setCharges] = useState([])
   const [totalDue, setTotalDue] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -58,6 +59,16 @@ export default function ResidentDashboard() {
           .eq('id', user.id)
           .single()
         setProfile(profileData)
+
+        // Fetch estate data if user has estate_id
+        if (profileData?.estate_id) {
+          const { data: estateData } = await supabase
+            .from('estates')
+            .select('id, name, rules, electricity_tariff, service_charge')
+            .eq('id', profileData.estate_id)
+            .single()
+          setEstate(estateData)
+        }
 
         // Fetch pending charges using profile.id and estate_id
         if (profileData) {
@@ -383,6 +394,67 @@ export default function ResidentDashboard() {
             )}
           </CardContent>
         </Card>
+
+        {/* Estate Financial Details */}
+        {estate && (
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            {/* Service Charge */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5" />
+                  Service Charge
+                </CardTitle>
+                <CardDescription>Monthly estate maintenance fee</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-primary">
+                  {estate.service_charge 
+                    ? `${formatNaira(estate.service_charge)}` 
+                    : 'Not set'}
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">per month</p>
+              </CardContent>
+            </Card>
+
+            {/* Electricity Tariff */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="h-5 w-5" />
+                  Electricity Tariff
+                </CardTitle>
+                <CardDescription>Current electricity rate</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-primary">
+                  {estate.electricity_tariff 
+                    ? `${formatNaira(estate.electricity_tariff)}` 
+                    : 'Not set'}
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">per unit</p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Estate Rules */}
+        {estate?.rules && (
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Estate Rules & Terms
+              </CardTitle>
+              <CardDescription>Community guidelines for {estate.name || 'your estate'}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="prose prose-sm max-w-none">
+                <p className="whitespace-pre-wrap text-muted-foreground">{estate.rules}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   )
