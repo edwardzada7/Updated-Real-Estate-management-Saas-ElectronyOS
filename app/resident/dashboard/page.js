@@ -23,6 +23,7 @@ export default function ResidentDashboard() {
   const [duration, setDuration] = useState('2')
   const [generatedCode, setGeneratedCode] = useState(null)
   const [codeExpiry, setCodeExpiry] = useState(null)
+  const [codeVisitorName, setCodeVisitorName] = useState('')
   const [generatingCode, setGeneratingCode] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   
@@ -112,6 +113,7 @@ export default function ResidentDashboard() {
       } else {
         setGeneratedCode(code)
         setCodeExpiry(expiresAt)
+        setCodeVisitorName(visitorName.trim())
         setVisitorName('')
       }
     } catch (err) {
@@ -282,8 +284,8 @@ export default function ResidentDashboard() {
               {/* Display Generated Code */}
               {generatedCode && (
                 <div className="mt-4 p-4 rounded-lg bg-green-50 border border-green-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-green-800">Generated Code</span>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-sm font-medium text-green-800">Visitor Code Generated</span>
                     <Button 
                       variant="ghost" 
                       size="sm" 
@@ -297,12 +299,20 @@ export default function ResidentDashboard() {
                       )}
                     </Button>
                   </div>
-                  <div className="text-3xl font-mono font-bold text-green-700 tracking-widest text-center">
-                    {generatedCode}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-green-700">Visitor:</span>
+                      <span className="font-medium text-green-800">{codeVisitorName}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-green-700">Code:</span>
+                      <span className="text-2xl font-mono font-bold text-green-700 tracking-widest">{generatedCode}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-green-700">Expires:</span>
+                      <span className="text-sm font-medium text-green-800">{codeExpiry?.toLocaleString()}</span>
+                    </div>
                   </div>
-                  <p className="text-xs text-green-600 mt-2 text-center">
-                    Expires: {codeExpiry?.toLocaleString()}
-                  </p>
                 </div>
               )}
             </CardContent>
