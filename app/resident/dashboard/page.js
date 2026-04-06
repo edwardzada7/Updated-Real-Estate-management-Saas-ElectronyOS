@@ -31,6 +31,16 @@ export default function ResidentDashboard() {
   const router = useRouter()
   const supabase = createClient()
 
+  // Format currency in Nigerian Naira
+  const formatNaira = (amount) => {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount).replace('NGN', '₦')
+  }
+
   // Determine user status based on total_due
   const userStatus = totalDue > 0 ? 'restricted' : 'active'
 
@@ -209,7 +219,7 @@ export default function ResidentDashboard() {
             </CardHeader>
             <CardContent>
               <div className={`text-4xl font-bold ${totalDue > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                ${totalDue.toFixed(2)}
+                {formatNaira(totalDue)}
               </div>
               <p className="text-sm text-muted-foreground mt-2">
                 {totalDue > 0 
@@ -361,7 +371,7 @@ export default function ResidentDashboard() {
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-bold text-red-600">
-                        ${parseFloat(charge.amount).toFixed(2)}
+                        {formatNaira(parseFloat(charge.amount))}
                       </p>
                       <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
                         Pending
