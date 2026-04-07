@@ -47,51 +47,79 @@ export default function ResidentDashboard() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      
-      if (user) {
-        setUser(user)
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
         
-        // Fetch profile with role and estate_id
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('id, email, full_name, role, estate_id, created_at')
-          .eq('id', user.id)
-          .single()
-        setProfile(profileData)
-
-        // Fetch estate data if user has estate_id
-        if (profileData?.estate_id) {
-          const { data: estateData } = await supabase
-            .from('estates')
-            .select('id, name, rules, electricity_tariff, service_charge')
-            .eq('id', profileData.estate_id)
+        if (authError) {
+          console.log('Auth error:', authError)
+          setLoading(false)
+          return
+        }
+        
+        if (user) {
+          setUser(user)
+          
+          // 1. Fetch user profile to get estate_id
+          const { data: profileData, error: profileError } = await supabase
+            .from('profiles')
+            .select('id, email, full_name, role, estate_id, created_at')
+            .eq('id', user.id)
             .single()
-          setEstate(estateData)
-        }
-
-        // Fetch pending charges using profile.id and estate_id
-        if (profileData) {
-          let chargesQuery = supabase
-            .from('charges')
-            .select('id, title, amount, status, created_at')
-            .eq('user_id', profileData.id)
-            .eq('status', 'pending')
-
-          // Filter by estate_id if user has one assigned
-          if (profileData.estate_id) {
-            chargesQuery = chargesQuery.eq('estate_id', profileData.estate_id)
+          
+          if (profileError) {
+            console.log('Error fetching profile:', profileError)
+          } else {
+            setProfile(profileData)
+            console.log('Profile fetched, estate_id:', profileData?.estate_id)
           }
 
-          const { data: chargesData } = await chargesQuery.order('created_at', { ascending: false })
+          // 2. Fetch estate data using profile.estate_id
+          if (profileData?.estate_id) {
+            const { data: estateData, error: estateError } = await supabase
+              .from('estates')
+              .select('id, name, rules, electricity_tariff, service_charge')
+              .eq('id', profileData.estate_id)
+              .single()
+            
+            if (estateError) {
+              console.log('Error fetching estate:', estateError)
+            } else {
+              setEstate(estateData)
+              console.log('Estate fetched:', estateData?.name)
+              console.log('Rules:', estateData?.rules ? 'Yes' : 'No')
+              console.log('Electricity Tariff:', estateData?.electricity_tariff)
+              console.log('Service Charge:', estateData?.service_charge)
+            }
+          } else {
+            console.log('No estate_id assigned to user')
+          }
 
-          if (chargesData) {
-            setCharges(chargesData)
-            // Calculate total due
-            const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
-            setTotalDue(total)
+          // 3. Fetch pending charges using profile.id and estate_id
+          if (profileData) {
+            let chargesQuery = supabase
+              .from('charges')
+              .select('id, title, amount, status, created_at')
+              .eq('user_id', profileData.id)
+              .eq('status', 'pending')
+
+            if (profileData.estate_id) {
+              chargesQuery = chargesQuery.eq('estate_id', profileData.estate_id)
+            }
+
+            const { data: chargesData, error: chargesError } = await chargesQuery.order('created_at', { ascending: false })
+
+            if (chargesError) {
+              console.log('Error fetching charges:', chargesError)
+            } else if (chargesData) {
+              setCharges(chargesData)
+              const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
+              setTotalDue(total)
+              console.log('Charges fetched:', chargesData.length, 'Total due:', total)
+            }
           }
         }
+      } catch (err) {
+        console.log('Unexpected error in fetchData:', err)
       }
       setLoading(false)
     }
