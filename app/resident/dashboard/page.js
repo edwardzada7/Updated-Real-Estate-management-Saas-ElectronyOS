@@ -17,6 +17,7 @@ export default function ResidentDashboard() {
   const [estate, setEstate] = useState(null)
   const [charges, setCharges] = useState([])
   const [totalDue, setTotalDue] = useState(0)
+  const [overdueAmount, setOverdueAmount] = useState(0)
   const [loading, setLoading] = useState(true)
   
   // Visitor code state
@@ -156,9 +157,24 @@ export default function ResidentDashboard() {
             console.log('Error fetching charges:', chargesError)
           } else if (chargesData) {
             setCharges(chargesData)
+            
+            // Calculate total_due = sum of all pending charges
             const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
             setTotalDue(total)
-            console.log('Charges loaded:', chargesData.length, 'Total due:', total)
+            
+            // Calculate overdue_amount = sum of charges past grace_end_date
+            const now = new Date()
+            const overdue = chargesData.reduce((sum, charge) => {
+              if (charge.grace_end_date && new Date(charge.grace_end_date) < now) {
+                return sum + (parseFloat(charge.amount) || 0)
+              }
+              return sum
+            }, 0)
+            setOverdueAmount(overdue)
+            
+            console.log('Charges loaded:', chargesData.length)
+            console.log('Total due:', total)
+            console.log('Overdue amount:', overdue)
           }
         }
         
@@ -305,23 +321,53 @@ export default function ResidentDashboard() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* Outstanding Balance Card */}
-          <Card className={totalDue > 0 ? 'border-red-200' : 'border-green-200'}>
+          <Card className={overdueAmount > 0 ? 'border-red-200' : totalDue > 0 ? 'border-yellow-200' : 'border-green-200'}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <DollarSign className="h-5 w-5" />
-                Outstanding Balance
+                Billing Summary
               </CardTitle>
-              <CardDescription>Your current amount due</CardDescription>
+              <CardDescription>Your payment status</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className={`text-4xl font-bold ${totalDue > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                {formatNaira(totalDue)}
+              <div className="space-y-4">
+                {/* Total Outstanding */}
+                <div>
+                  <p className="text-sm text-muted-foreground">Total Outstanding</p>
+                  <div className={`text-3xl font-bold ${totalDue > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                    {formatNaira(totalDue)}
+                  </div>
+                </div>
+                
+                {/* Overdue Amount */}
+                {totalDue > 0 && (
+                  <div className="pt-3 border-t">
+                    <p className="text-sm text-muted-foreground">Overdue Amount</p>
+                    <div className={`text-2xl font-bold ${overdueAmount > 0 ? 'text-red-600' : 'text-yellow-600'}`}>
+                      {formatNaira(overdueAmount)}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Status Message */}
+                <div className={`text-sm font-medium px-3 py-2 rounded-lg ${
+                  totalDue === 0 
+                    ? 'bg-green-50 text-green-700'
+                    : overdueAmount > 0
+                      ? 'bg-red-50 text-red-700'
+                      : 'bg-yellow-50 text-yellow-700'
+                }`}>
+                  {totalDue === 0 
+                    ? '✓ All payments up to date'
+                    : overdueAmount > 0
+                      ? '⚠ You have overdue payments'
+                      : '○ You are within grace period'}
+                </div>
+                
+                <p className="text-xs text-muted-foreground">
+                  {charges.length} pending charge{charges.length !== 1 ? 's' : ''}
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground mt-2">
-                {totalDue > 0 
-                  ? `${charges.length} pending charge${charges.length !== 1 ? 's' : ''}`
-                  : 'All payments up to date'}
-              </p>
             </CardContent>
           </Card>
 
