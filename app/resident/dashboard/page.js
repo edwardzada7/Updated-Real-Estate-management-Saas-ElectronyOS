@@ -47,8 +47,10 @@ export default function ResidentDashboard() {
 
   useEffect(() => {
     const fetchData = async () => {
+      console.log('=== Starting fetchData ===')
       try {
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        // 1. Get authenticated user
+        const { data: { user: authUser }, error: authError } = await supabase.auth.getUser()
         
         if (authError) {
           console.log('Auth error:', authError)
@@ -56,68 +58,84 @@ export default function ResidentDashboard() {
           return
         }
         
-        if (user) {
-          setUser(user)
+        if (!authUser) {
+          console.log('No authenticated user found')
+          setLoading(false)
+          return
+        }
+        
+        console.log('Authenticated user ID:', authUser.id)
+        setUser(authUser)
+        
+        // 2. Fetch user profile from "profiles" table
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', authUser.id)
+          .single()
+        
+        console.log('Profile response:', { data: profileData, error: profileError })
+        
+        if (profileError) {
+          console.log('Error fetching profile:', profileError)
+          setLoading(false)
+          return
+        }
+        
+        setProfile(profileData)
+        console.log('Profile estate_id:', profileData?.estate_id)
+
+        // 3. Fetch estate using profile.estate_id
+        if (profileData?.estate_id) {
+          console.log('Fetching estate with ID:', profileData.estate_id)
           
-          // 1. Fetch user profile to get estate_id
-          const { data: profileData, error: profileError } = await supabase
-            .from('profiles')
-            .select('id, email, full_name, role, estate_id, created_at')
-            .eq('id', user.id)
+          const { data: estateData, error: estateError } = await supabase
+            .from('estates')
+            .select('*')
+            .eq('id', profileData.estate_id)
             .single()
           
-          if (profileError) {
-            console.log('Error fetching profile:', profileError)
-          } else {
-            setProfile(profileData)
-            console.log('Profile fetched, estate_id:', profileData?.estate_id)
+          console.log('Estate response:', { data: estateData, error: estateError })
+          
+          if (estateError) {
+            console.log('Error fetching estate:', estateError)
+          } else if (estateData) {
+            setEstate(estateData)
+            console.log('Estate data loaded:')
+            console.log('  - Name:', estateData.name)
+            console.log('  - Rules:', estateData.rules ? estateData.rules.substring(0, 50) + '...' : 'Not set')
+            console.log('  - Electricity Tariff:', estateData.electricity_tariff)
+            console.log('  - Service Charge:', estateData.service_charge)
+          }
+        } else {
+          console.log('User has no estate_id assigned')
+        }
+
+        // 4. Fetch pending charges
+        if (profileData) {
+          let chargesQuery = supabase
+            .from('charges')
+            .select('id, title, amount, status, created_at')
+            .eq('user_id', profileData.id)
+            .eq('status', 'pending')
+
+          if (profileData.estate_id) {
+            chargesQuery = chargesQuery.eq('estate_id', profileData.estate_id)
           }
 
-          // 2. Fetch estate data using profile.estate_id
-          if (profileData?.estate_id) {
-            const { data: estateData, error: estateError } = await supabase
-              .from('estates')
-              .select('id, name, rules, electricity_tariff, service_charge')
-              .eq('id', profileData.estate_id)
-              .single()
-            
-            if (estateError) {
-              console.log('Error fetching estate:', estateError)
-            } else {
-              setEstate(estateData)
-              console.log('Estate fetched:', estateData?.name)
-              console.log('Rules:', estateData?.rules ? 'Yes' : 'No')
-              console.log('Electricity Tariff:', estateData?.electricity_tariff)
-              console.log('Service Charge:', estateData?.service_charge)
-            }
-          } else {
-            console.log('No estate_id assigned to user')
-          }
+          const { data: chargesData, error: chargesError } = await chargesQuery.order('created_at', { ascending: false })
 
-          // 3. Fetch pending charges using profile.id and estate_id
-          if (profileData) {
-            let chargesQuery = supabase
-              .from('charges')
-              .select('id, title, amount, status, created_at')
-              .eq('user_id', profileData.id)
-              .eq('status', 'pending')
-
-            if (profileData.estate_id) {
-              chargesQuery = chargesQuery.eq('estate_id', profileData.estate_id)
-            }
-
-            const { data: chargesData, error: chargesError } = await chargesQuery.order('created_at', { ascending: false })
-
-            if (chargesError) {
-              console.log('Error fetching charges:', chargesError)
-            } else if (chargesData) {
-              setCharges(chargesData)
-              const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
-              setTotalDue(total)
-              console.log('Charges fetched:', chargesData.length, 'Total due:', total)
-            }
+          if (chargesError) {
+            console.log('Error fetching charges:', chargesError)
+          } else if (chargesData) {
+            setCharges(chargesData)
+            const total = chargesData.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
+            setTotalDue(total)
+            console.log('Charges loaded:', chargesData.length, 'Total due:', total)
           }
         }
+        
+        console.log('=== fetchData complete ===')
       } catch (err) {
         console.log('Unexpected error in fetchData:', err)
       }
@@ -424,64 +442,80 @@ export default function ResidentDashboard() {
         </Card>
 
         {/* Estate Financial Details */}
-        {estate && (
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            {/* Service Charge */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5" />
-                  Service Charge
-                </CardTitle>
-                <CardDescription>Monthly estate maintenance fee</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-primary">
-                  {estate.service_charge 
-                    ? `${formatNaira(estate.service_charge)}` 
-                    : 'Not set'}
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">per month</p>
-              </CardContent>
-            </Card>
+        {profile?.estate_id && (
+          <div className="mt-6">
+            {estate ? (
+              <>
+                <div className="grid gap-6 md:grid-cols-2">
+                  {/* Service Charge */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <CreditCard className="h-5 w-5" />
+                        Service Charge
+                      </CardTitle>
+                      <CardDescription>Monthly estate maintenance fee</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-3xl font-bold text-primary">
+                        {estate.service_charge 
+                          ? formatNaira(estate.service_charge)
+                          : 'Not set'}
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">per month</p>
+                    </CardContent>
+                  </Card>
 
-            {/* Electricity Tariff */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Zap className="h-5 w-5" />
-                  Electricity Tariff
-                </CardTitle>
-                <CardDescription>Current electricity rate</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-primary">
-                  {estate.electricity_tariff 
-                    ? `${formatNaira(estate.electricity_tariff)}` 
-                    : 'Not set'}
+                  {/* Electricity Tariff */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Zap className="h-5 w-5" />
+                        Electricity Tariff
+                      </CardTitle>
+                      <CardDescription>Current electricity rate</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-3xl font-bold text-primary">
+                        {estate.electricity_tariff 
+                          ? formatNaira(estate.electricity_tariff)
+                          : 'Not set'}
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">per unit</p>
+                    </CardContent>
+                  </Card>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1">per unit</p>
-              </CardContent>
-            </Card>
+
+                {/* Estate Rules */}
+                {estate.rules && (
+                  <Card className="mt-6">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5" />
+                        Estate Rules & Terms
+                      </CardTitle>
+                      <CardDescription>Community guidelines for {estate.name || 'your estate'}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="prose prose-sm max-w-none">
+                        <p className="whitespace-pre-wrap text-muted-foreground">{estate.rules}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
+            ) : (
+              <Card className="mt-6">
+                <CardContent className="py-8">
+                  <div className="text-center text-muted-foreground">
+                    <Building2 className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                    <p>No estate data available</p>
+                    <p className="text-sm mt-1">Estate information could not be loaded</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
-        )}
-
-        {/* Estate Rules */}
-        {estate?.rules && (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Estate Rules & Terms
-              </CardTitle>
-              <CardDescription>Community guidelines for {estate.name || 'your estate'}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="prose prose-sm max-w-none">
-                <p className="whitespace-pre-wrap text-muted-foreground">{estate.rules}</p>
-              </div>
-            </CardContent>
-          </Card>
         )}
       </main>
     </div>
