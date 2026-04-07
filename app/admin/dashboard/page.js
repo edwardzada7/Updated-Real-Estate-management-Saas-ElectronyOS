@@ -361,6 +361,12 @@ export default function AdminDashboard() {
     setCreatingCharge(true)
 
     try {
+      // Calculate dates based on estate settings
+      const dueDate = new Date()
+      const gracePeriodDays = estate?.grace_period_days || 0
+      const graceEndDate = new Date(dueDate.getTime() + gracePeriodDays * 24 * 60 * 60 * 1000)
+      const billingPeriod = estate?.billing_cycle || 'monthly'
+
       if (chargeTarget === 'single') {
         // Create charge for single user
         const { error } = await supabase
@@ -370,7 +376,10 @@ export default function AdminDashboard() {
             estate_id: profile.estate_id,
             title: chargeTitle.trim(),
             amount: amount,
-            status: 'pending'
+            status: 'pending',
+            due_date: dueDate.toISOString(),
+            grace_end_date: graceEndDate.toISOString(),
+            billing_period: billingPeriod
           })
 
         if (error) {
@@ -394,7 +403,10 @@ export default function AdminDashboard() {
           estate_id: profile.estate_id,
           title: chargeTitle.trim(),
           amount: amount,
-          status: 'pending'
+          status: 'pending',
+          due_date: dueDate.toISOString(),
+          grace_end_date: graceEndDate.toISOString(),
+          billing_period: billingPeriod
         }))
 
         const { error } = await supabase
@@ -999,29 +1011,48 @@ export default function AdminDashboard() {
                   <p>No charges created yet</p>
                 </div>
               ) : (
-                <div className="space-y-3 max-h-96 overflow-y-auto">
+                <div className="space-y-3 max-h-[500px] overflow-y-auto">
                   {charges.map((charge) => (
-                    <div key={charge.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
-                      <div>
-                        <p className="font-medium">{charge.title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {charge.profiles?.full_name || 'Unknown User'}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(charge.created_at).toLocaleDateString()}
-                        </p>
+                    <div key={charge.id} className="p-4 rounded-lg bg-muted/50 border">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <p className="font-medium">{charge.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {charge.profiles?.full_name || 'Unknown User'}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-lg">
+                            {formatNaira(parseFloat(charge.amount))}
+                          </p>
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            charge.status === 'paid' 
+                              ? 'bg-green-100 text-green-800' 
+                              : 'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {charge.status}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-lg">
-                          {formatNaira(parseFloat(charge.amount))}
-                        </p>
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                          charge.status === 'paid' 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {charge.status}
-                        </span>
+                      <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground border-t pt-2 mt-2">
+                        <div>
+                          <span className="block font-medium text-foreground">Due Date</span>
+                          {charge.due_date 
+                            ? new Date(charge.due_date).toLocaleDateString() 
+                            : 'N/A'}
+                        </div>
+                        <div>
+                          <span className="block font-medium text-foreground">Grace End</span>
+                          {charge.grace_end_date 
+                            ? new Date(charge.grace_end_date).toLocaleDateString() 
+                            : 'N/A'}
+                        </div>
+                        <div>
+                          <span className="block font-medium text-foreground">Period</span>
+                          {charge.billing_period 
+                            ? charge.billing_period.charAt(0).toUpperCase() + charge.billing_period.slice(1)
+                            : 'N/A'}
+                        </div>
                       </div>
                     </div>
                   ))}
