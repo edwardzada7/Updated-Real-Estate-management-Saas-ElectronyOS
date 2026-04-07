@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
@@ -44,6 +44,16 @@ export default function AdminDashboard() {
   const [serviceCharge, setServiceCharge] = useState('')
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSaved, setSettingsSaved] = useState(false)
+
+  // Charge management state
+  const [chargeTitle, setChargeTitle] = useState('')
+  const [chargeAmount, setChargeAmount] = useState('')
+  const [chargeTarget, setChargeTarget] = useState('all')
+  const [selectedResidentId, setSelectedResidentId] = useState('')
+  const [creatingCharge, setCreatingCharge] = useState(false)
+  const [chargeSuccess, setChargeSuccess] = useState('')
+  const [chargeError, setChargeError] = useState('')
+  const [charges, setCharges] = useState([])
 
   const router = useRouter()
   const supabase = createClient()
@@ -104,6 +114,18 @@ export default function AdminDashboard() {
 
         if (unassigned) {
           setUnassignedUsers(unassigned)
+        }
+
+        // Fetch charges for this estate
+        const { data: chargesData } = await supabase
+          .from('charges')
+          .select('*, profiles:user_id(full_name, email)')
+          .eq('estate_id', profileData.estate_id)
+          .order('created_at', { ascending: false })
+          .limit(50)
+
+        if (chargesData) {
+          setCharges(chargesData)
         }
       }
     }
@@ -261,6 +283,100 @@ export default function AdminDashboard() {
       console.error('Error:', err)
     }
     setSavingSettings(false)
+  }
+
+  // Format currency in Nigerian Naira
+  const formatNaira = (amount) => {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount).replace('NGN', '₦')
+  }
+
+  // Create charge for user(s)
+  const handleCreateCharge = async (e) => {
+    e.preventDefault()
+    setChargeError('')
+    setChargeSuccess('')
+
+    // Validation
+    const amount = parseFloat(chargeAmount)
+    if (!chargeTitle.trim()) {
+      setChargeError('Please enter a charge title')
+      return
+    }
+    if (!amount || amount <= 0) {
+      setChargeError('Amount must be greater than 0')
+      return
+    }
+    if (chargeTarget === 'single' && !selectedResidentId) {
+      setChargeError('Please select a resident')
+      return
+    }
+
+    setCreatingCharge(true)
+
+    try {
+      if (chargeTarget === 'single') {
+        // Create charge for single user
+        const { error } = await supabase
+          .from('charges')
+          .insert({
+            user_id: selectedResidentId,
+            estate_id: profile.estate_id,
+            title: chargeTitle.trim(),
+            amount: amount,
+            status: 'pending'
+          })
+
+        if (error) {
+          setChargeError('Failed to create charge')
+          setCreatingCharge(false)
+          return
+        }
+        setChargeSuccess('Charge created successfully')
+      } else {
+        // Create charge for all residents
+        const residents = users.filter(u => u.role === 'resident')
+        
+        if (residents.length === 0) {
+          setChargeError('No residents found in this estate')
+          setCreatingCharge(false)
+          return
+        }
+
+        const chargesData = residents.map(resident => ({
+          user_id: resident.id,
+          estate_id: profile.estate_id,
+          title: chargeTitle.trim(),
+          amount: amount,
+          status: 'pending'
+        }))
+
+        const { error } = await supabase
+          .from('charges')
+          .insert(chargesData)
+
+        if (error) {
+          setChargeError('Failed to create charges')
+          setCreatingCharge(false)
+          return
+        }
+        setChargeSuccess(`Charges created for ${residents.length} resident(s)`)
+      }
+
+      // Reset form and refresh data
+      setChargeTitle('')
+      setChargeAmount('')
+      setChargeTarget('all')
+      setSelectedResidentId('')
+      fetchData()
+    } catch (err) {
+      setChargeError('An unexpected error occurred')
+    }
+    setCreatingCharge(false)
   }
 
   const handleLogout = async () => {
@@ -677,6 +793,153 @@ export default function AdminDashboard() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Charge Management Section */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          {/* Create Charge */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Create Charge
+              </CardTitle>
+              <CardDescription>Bill residents for services or fees</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateCharge} className="space-y-4">
+                {chargeError && (
+                  <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>{chargeError}</AlertDescription>
+                  </Alert>
+                )}
+                {chargeSuccess && (
+                  <Alert>
+                    <CheckCircle className="h-4 w-4" />
+                    <AlertDescription>{chargeSuccess}</AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="chargeTitle">Charge Title</Label>
+                  <Select value={chargeTitle} onValueChange={setChargeTitle}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select or type charge title" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Service Charge">Service Charge</SelectItem>
+                      <SelectItem value="Electricity">Electricity</SelectItem>
+                      <SelectItem value="Security Levy">Security Levy</SelectItem>
+                      <SelectItem value="Maintenance Fee">Maintenance Fee</SelectItem>
+                      <SelectItem value="Fine">Fine</SelectItem>
+                      <SelectItem value="Water Bill">Water Bill</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="chargeAmount">Amount</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₦</span>
+                    <Input
+                      id="chargeAmount"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={chargeAmount}
+                      onChange={(e) => setChargeAmount(e.target.value)}
+                      className="pl-8"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Assign To</Label>
+                  <Select value={chargeTarget} onValueChange={setChargeTarget}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Residents ({users.filter(u => u.role === 'resident').length})</SelectItem>
+                      <SelectItem value="single">Single Resident</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {chargeTarget === 'single' && (
+                  <div className="space-y-2">
+                    <Label>Select Resident</Label>
+                    <Select value={selectedResidentId} onValueChange={setSelectedResidentId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose a resident" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {users.filter(u => u.role === 'resident').map((resident) => (
+                          <SelectItem key={resident.id} value={resident.id}>
+                            {resident.full_name} ({resident.email})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full" disabled={creatingCharge}>
+                  {creatingCharge ? 'Creating...' : 'Create Charge'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Charges List */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Recent Charges
+              </CardTitle>
+              <CardDescription>All charges in your estate</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {charges.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <DollarSign className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                  <p>No charges created yet</p>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {charges.map((charge) => (
+                    <div key={charge.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
+                      <div>
+                        <p className="font-medium">{charge.title}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {charge.profiles?.full_name || 'Unknown User'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(charge.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-lg">
+                          {formatNaira(parseFloat(charge.amount))}
+                        </p>
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                          charge.status === 'paid' 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {charge.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </main>
     </div>
   )
