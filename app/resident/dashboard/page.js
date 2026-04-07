@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2 } from 'lucide-react'
+import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2, Wallet } from 'lucide-react'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
@@ -19,6 +19,7 @@ export default function ResidentDashboard() {
   const [totalDue, setTotalDue] = useState(0)
   const [overdueAmount, setOverdueAmount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [paymentLoading, setPaymentLoading] = useState(false)
   
   // Visitor code state
   const [visitorName, setVisitorName] = useState('')
@@ -248,6 +249,41 @@ export default function ResidentDashboard() {
     }
   }
 
+  // Handle Paystack payment
+  const handlePayNow = async () => {
+    if (totalDue <= 0 || !user?.email) return
+    
+    setPaymentLoading(true)
+    
+    try {
+      const callbackUrl = `${window.location.origin}/payment/callback`
+      
+      const response = await fetch('/api/payments/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          amount: totalDue,
+          callback_url: callbackUrl
+        })
+      })
+      
+      const data = await response.json()
+      
+      if (data.authorization_url) {
+        // Redirect to Paystack checkout
+        window.location.href = data.authorization_url
+      } else {
+        alert(data.error || 'Failed to initialize payment')
+        setPaymentLoading(false)
+      }
+    } catch (error) {
+      console.log('Payment error:', error)
+      alert('Failed to initialize payment. Please try again.')
+      setPaymentLoading(false)
+    }
+  }
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
     router.push('/login')
@@ -363,6 +399,27 @@ export default function ResidentDashboard() {
                       ? '⚠ You have overdue payments'
                       : '○ You are within grace period'}
                 </div>
+                
+                {/* Pay Now Button */}
+                {totalDue > 0 && (
+                  <Button 
+                    onClick={handlePayNow} 
+                    className="w-full mt-2"
+                    disabled={paymentLoading}
+                  >
+                    {paymentLoading ? (
+                      <span className="flex items-center gap-2">
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        Processing...
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <Wallet className="h-4 w-4" />
+                        Pay Now - {formatNaira(totalDue)}
+                      </span>
+                    )}
+                  </Button>
+                )}
                 
                 <p className="text-xs text-muted-foreground">
                   {charges.length} pending charge{charges.length !== 1 ? 's' : ''}
