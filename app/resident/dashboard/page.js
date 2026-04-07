@@ -42,8 +42,35 @@ export default function ResidentDashboard() {
     }).format(amount).replace('NGN', '₦')
   }
 
-  // Determine user status based on total_due
-  const userStatus = totalDue > 0 ? 'restricted' : 'active'
+  // Determine user status based on charges and grace period
+  const getUserStatus = () => {
+    if (charges.length === 0 || totalDue === 0) {
+      return { status: 'active', message: null }
+    }
+
+    const now = new Date()
+    const hasOverdueCharge = charges.some(charge => {
+      if (charge.grace_end_date) {
+        return new Date(charge.grace_end_date) < now
+      }
+      return false
+    })
+
+    if (hasOverdueCharge) {
+      return { 
+        status: 'restricted', 
+        message: 'Payment overdue. Access restricted.' 
+      }
+    }
+
+    // Has pending charges but within grace period
+    return { 
+      status: 'grace', 
+      message: 'You have outstanding payments. Grace period active.' 
+    }
+  }
+
+  const { status: userStatus, message: statusMessage } = getUserStatus()
 
   useEffect(() => {
     const fetchData = async () => {
@@ -111,11 +138,11 @@ export default function ResidentDashboard() {
           console.log('User has no estate_id assigned')
         }
 
-        // 4. Fetch pending charges
+        // 4. Fetch pending charges with grace_end_date
         if (profileData) {
           let chargesQuery = supabase
             .from('charges')
-            .select('id, title, amount, status, created_at')
+            .select('id, title, amount, status, created_at, due_date, grace_end_date, billing_period')
             .eq('user_id', profileData.id)
             .eq('status', 'pending')
 
@@ -231,9 +258,11 @@ export default function ResidentDashboard() {
             <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
               userStatus === 'active' 
                 ? 'bg-green-100 text-green-800' 
-                : 'bg-red-100 text-red-800'
+                : userStatus === 'grace'
+                  ? 'bg-yellow-100 text-yellow-800'
+                  : 'bg-red-100 text-red-800'
             }`}>
-              {userStatus === 'active' ? 'Active' : 'Restricted'}
+              {userStatus === 'active' ? 'Active' : userStatus === 'grace' ? 'Grace Period' : 'Restricted'}
             </span>
             <Button variant="outline" onClick={handleLogout}>
               <LogOut className="h-4 w-4 mr-2" />
@@ -244,12 +273,22 @@ export default function ResidentDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        {/* Restricted User Warning */}
+        {/* Restricted User Warning - Past Grace Period */}
         {userStatus === 'restricted' && (
           <Alert className="mb-6 border-red-500 bg-red-50">
             <Ban className="h-4 w-4 text-red-600" />
             <AlertDescription className="text-red-800">
-              You have outstanding payments. Some features are disabled.
+              {statusMessage}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Grace Period Warning */}
+        {userStatus === 'grace' && (
+          <Alert className="mb-6 border-yellow-500 bg-yellow-50">
+            <AlertTriangle className="h-4 w-4 text-yellow-600" />
+            <AlertDescription className="text-yellow-800">
+              {statusMessage}
             </AlertDescription>
           </Alert>
         )}
@@ -300,7 +339,18 @@ export default function ResidentDashboard() {
                 <p><span className="font-medium">Name:</span> {profile?.full_name || 'N/A'}</p>
                 <p><span className="font-medium">Email:</span> {user?.email}</p>
                 <p><span className="font-medium">Role:</span> <span className="capitalize">{profile?.role || 'resident'}</span></p>
-                <p><span className="font-medium">Status:</span> <span className={`capitalize font-medium ${userStatus === 'active' ? 'text-green-600' : 'text-red-600'}`}>{userStatus}</span></p>
+                <p>
+                  <span className="font-medium">Status:</span>{' '}
+                  <span className={`capitalize font-medium ${
+                    userStatus === 'active' 
+                      ? 'text-green-600' 
+                      : userStatus === 'grace'
+                        ? 'text-yellow-600'
+                        : 'text-red-600'
+                  }`}>
+                    {userStatus === 'grace' ? 'Grace Period' : userStatus}
+                  </span>
+                </p>
               </div>
             </CardContent>
           </Card>
