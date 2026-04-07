@@ -258,29 +258,65 @@ export default function AdminDashboard() {
 
   // Save estate settings
   const handleSaveSettings = async () => {
-    if (!estate?.id) return
     setSavingSettings(true)
     setSettingsSaved(false)
 
     try {
-      const { error } = await supabase
+      // Fetch admin profile to get estate_id
+      const { data: { user: currentUser } } = await supabase.auth.getUser()
+      
+      if (!currentUser) {
+        console.log('Error: No authenticated user')
+        alert('Please log in again')
+        setSavingSettings(false)
+        return
+      }
+
+      const { data: adminProfile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, estate_id')
+        .eq('id', currentUser.id)
+        .single()
+
+      if (profileError) {
+        console.log('Error fetching profile:', profileError)
+        alert('Failed to fetch profile')
+        setSavingSettings(false)
+        return
+      }
+
+      if (!adminProfile?.estate_id) {
+        console.log('Error: No estate_id found in profile')
+        alert('You are not assigned to an estate')
+        setSavingSettings(false)
+        return
+      }
+
+      console.log('Updating estate with ID:', adminProfile.estate_id)
+
+      // Update estates table using profile.estate_id
+      const { error: updateError } = await supabase
         .from('estates')
         .update({
           rules: estateRules,
           electricity_tariff: electricityTariff ? parseFloat(electricityTariff) : null,
           service_charge: serviceCharge ? parseFloat(serviceCharge) : null
         })
-        .eq('id', estate.id)
+        .eq('id', adminProfile.estate_id)
 
-      if (error) {
-        console.error('Error saving settings:', error)
-        alert('Failed to save settings')
+      if (updateError) {
+        console.log('Error saving settings:', updateError)
+        alert('Failed to save settings: ' + updateError.message)
       } else {
+        console.log('Settings saved successfully')
         setSettingsSaved(true)
+        // Refresh estate data
+        fetchData()
         setTimeout(() => setSettingsSaved(false), 3000)
       }
     } catch (err) {
-      console.error('Error:', err)
+      console.log('Unexpected error:', err)
+      alert('An unexpected error occurred')
     }
     setSavingSettings(false)
   }
