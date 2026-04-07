@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
@@ -42,6 +42,8 @@ export default function AdminDashboard() {
   const [estateRules, setEstateRules] = useState('')
   const [electricityTariff, setElectricityTariff] = useState('')
   const [serviceCharge, setServiceCharge] = useState('')
+  const [gracePeriodDays, setGracePeriodDays] = useState('')
+  const [billingCycle, setBillingCycle] = useState('monthly')
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSaved, setSettingsSaved] = useState(false)
 
@@ -86,6 +88,8 @@ export default function AdminDashboard() {
           setEstateRules(estateData.rules || '')
           setElectricityTariff(estateData.electricity_tariff?.toString() || '')
           setServiceCharge(estateData.service_charge?.toString() || '')
+          setGracePeriodDays(estateData.grace_period_days?.toString() || '')
+          setBillingCycle(estateData.billing_cycle || 'monthly')
         }
 
         // Fetch users in this estate
@@ -300,7 +304,9 @@ export default function AdminDashboard() {
         .update({
           rules: estateRules,
           electricity_tariff: electricityTariff ? parseFloat(electricityTariff) : null,
-          service_charge: serviceCharge ? parseFloat(serviceCharge) : null
+          service_charge: serviceCharge ? parseFloat(serviceCharge) : null,
+          grace_period_days: gracePeriodDays ? parseInt(gracePeriodDays) : null,
+          billing_cycle: billingCycle || 'monthly'
         })
         .eq('id', adminProfile.estate_id)
 
@@ -801,6 +807,48 @@ export default function AdminDashboard() {
                   </p>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="gracePeriod" className="flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    Grace Period
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="gracePeriod"
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={gracePeriodDays}
+                      onChange={(e) => setGracePeriodDays(e.target.value)}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">days</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Grace period allows residents extra days after due date before restrictions apply
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="billingCycle" className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4" />
+                    Billing Cycle
+                  </Label>
+                  <Select value={billingCycle} onValueChange={setBillingCycle}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select billing cycle" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="quarterly">Quarterly (3 months)</SelectItem>
+                      <SelectItem value="biannual">Bi-Annual (6 months)</SelectItem>
+                      <SelectItem value="yearly">Yearly (12 months)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    How often residents are billed for service charges
+                  </p>
+                </div>
+
                 {/* Current Values Display */}
                 {estate && (
                   <div className="p-3 rounded-lg bg-muted/50 space-y-1">
@@ -810,6 +858,12 @@ export default function AdminDashboard() {
                     </p>
                     <p className="text-sm text-muted-foreground">
                       Service Charge: {estate.service_charge ? `₦${Number(estate.service_charge).toLocaleString()}` : 'Not set'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Grace Period: {estate.grace_period_days ? `${estate.grace_period_days} days` : 'Not set'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Billing Cycle: {estate.billing_cycle ? estate.billing_cycle.charAt(0).toUpperCase() + estate.billing_cycle.slice(1) : 'Monthly'}
                     </p>
                   </div>
                 )}
