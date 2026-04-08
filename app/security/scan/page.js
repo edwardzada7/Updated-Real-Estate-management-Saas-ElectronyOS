@@ -75,7 +75,22 @@ export default function SecurityScan() {
           timestamp: now,
         }
       } else if (new Date(visitorCode.expires_at) < now) {
-        // Code expired
+        // Code expired - notify resident
+        await supabase.from('notifications').insert({
+          user_id: visitorCode.user_id,
+          title: 'Expired Code Attempt',
+          message: `A visitor attempted to use an expired code for "${visitorCode.visitor_name}"`,
+          type: 'visitor',
+          link: '/resident/dashboard',
+          metadata: { 
+            visitor_name: visitorCode.visitor_name, 
+            code: visitorCode.code,
+            attempted_at: now.toISOString()
+          },
+          read: false,
+          created_at: now.toISOString()
+        })
+
         result = {
           status: 'denied',
           reason: 'Code Expired',
@@ -106,6 +121,22 @@ export default function SecurityScan() {
         if (updateError) {
           console.error('Error updating code:', updateError)
         }
+
+        // Notify resident that visitor has arrived
+        await supabase.from('notifications').insert({
+          user_id: visitorCode.user_id,
+          title: 'Visitor Arrived',
+          message: `Your visitor ${visitorCode.visitor_name} has entered the estate`,
+          type: 'visitor',
+          link: '/resident/dashboard',
+          metadata: { 
+            visitor_name: visitorCode.visitor_name, 
+            code: visitorCode.code,
+            arrived_at: now.toISOString()
+          },
+          read: false,
+          created_at: now.toISOString()
+        })
 
         result = {
           status: 'granted',
