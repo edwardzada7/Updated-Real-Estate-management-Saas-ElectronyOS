@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2, Wallet } from 'lucide-react'
 import NotificationBell from '@/components/NotificationBell'
+import ResidentQRCode from '@/components/ResidentQRCode'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
@@ -285,6 +286,22 @@ export default function ResidentDashboard() {
     }
   }
 
+  // Save QR code to profile if newly generated
+  const handleQRGenerated = async (qrCode) => {
+    if (profile?.id) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ qr_code: qrCode })
+        .eq('id', profile.id)
+      
+      if (error) {
+        console.log('Error saving QR code:', error)
+      } else {
+        console.log('QR code saved:', qrCode)
+      }
+    }
+  }
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
     router.push('/login')
@@ -358,7 +375,7 @@ export default function ResidentDashboard() {
           </Alert>
         )}
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {/* Outstanding Balance Card */}
           <Card className={overdueAmount > 0 ? 'border-red-200' : totalDue > 0 ? 'border-yellow-200' : 'border-green-200'}>
             <CardHeader>
@@ -460,6 +477,9 @@ export default function ResidentDashboard() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Resident QR Code */}
+          <ResidentQRCode profile={profile} onQRGenerated={handleQRGenerated} />
 
           {/* Visitor Code Generator Card */}
           <Card className={userStatus === 'restricted' ? 'opacity-60' : ''}>
