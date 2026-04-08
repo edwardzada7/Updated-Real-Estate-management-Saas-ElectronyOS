@@ -1,50 +1,83 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import QRCode from 'qrcode'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { QrCode, Download } from 'lucide-react'
+import { QrCode, Download, RefreshCw } from 'lucide-react'
 
-export default function ResidentQRCode({ profile, onQRGenerated }) {
+// Generate cryptographically secure random token
+const generateSecureToken = () => {
+  const array = new Uint8Array(24) // 24 bytes = 32 chars in base64
+  crypto.getRandomValues(array)
+  // Convert to URL-safe base64
+  const base64 = btoa(String.fromCharCode(...array))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=/g, '')
+  return `QR${base64}` // Prefix to identify as QR token
+}
+
+export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) {
   const [qrDataUrl, setQrDataUrl] = useState(null)
-  const [qrValue, setQrValue] = useState(null)
-  const canvasRef = useRef(null)
+  const [qrToken, setQrToken] = useState(null)
+  const [generating, setGenerating] = useState(false)
 
   useEffect(() => {
     if (profile) {
-      // Use existing qr_code or generate new one
-      const qrCodeValue = profile.qr_code || generateQRValue(profile.id)
-      setQrValue(qrCodeValue)
-      
-      // If no qr_code exists, notify parent to save it
-      if (!profile.qr_code && onQRGenerated) {
-        onQRGenerated(qrCodeValue)
+      if (profile.qr_token) {
+        // Use existing token
+        setQrToken(profile.qr_token)
+        generateQRImage(profile.qr_token)
+      } else {
+        // Generate new secure token
+        generateNewToken()
       }
-
-      // Generate QR code image
-      generateQRImage(qrCodeValue)
     }
   }, [profile])
 
-  // Generate unique QR value
-  const generateQRValue = (profileId) => {
-    const timestamp = Date.now().toString(36)
-    const random = Math.random().toString(36).substring(2, 8)
-    return `RES-${profileId.substring(0, 8)}-${timestamp}-${random}`.toUpperCase()
+  // Generate new secure token and save
+  const generateNewToken = async () => {
+    if (!profile?.id || !supabase) return
+    
+    setGenerating(true)
+    
+    try {
+      const newToken = generateSecureToken()
+      
+      // Save to database
+      const { error } = await supabase
+        .from('profiles')
+        .update({ qr_token: newToken })
+        .eq('id', profile.id)
+      
+      if (error) {
+        console.error('Error saving QR token:', error)
+      } else {
+        setQrToken(newToken)
+        generateQRImage(newToken)
+        if (onTokenGenerated) {
+          onTokenGenerated(newToken)
+        }
+      }
+    } catch (err) {
+      console.error('Error generating token:', err)
+    }
+    
+    setGenerating(false)
   }
 
   // Generate QR code image
-  const generateQRImage = async (value) => {
+  const generateQRImage = async (token) => {
     try {
-      const dataUrl = await QRCode.toDataURL(value, {
+      const dataUrl = await QRCode.toDataURL(token, {
         width: 200,
         margin: 2,
         color: {
           dark: '#000000',
           light: '#ffffff'
         },
-        errorCorrectionLevel: 'M'
+        errorCorrectionLevel: 'H'
       })
       setQrDataUrl(dataUrl)
     } catch (err) {
@@ -54,10 +87,10 @@ export default function ResidentQRCode({ profile, onQRGenerated }) {
 
   // Download QR code as PNG
   const handleDownload = async () => {
-    if (!qrValue) return
+    if (!qrToken) return
 
     try {
-      const dataUrl = await QRCode.toDataURL(qrValue, {
+      const dataUrl = await QRCode.toDataURL(qrToken, {
         width: 400,
         margin: 2,
         color: {
@@ -76,6 +109,13 @@ export default function ResidentQRCode({ profile, onQRGenerated }) {
     }
   }
 
+  // Regenerate QR token (for security)
+  const handleRegenerate = async () => {
+    if (confirm('Regenerate QR code? Your old QR code will no longer work.')) {
+      await generateNewToken()
+    }
+  }
+
   if (!profile) return null
 
   return (
@@ -85,25 +125,36 @@ export default function ResidentQRCode({ profile, onQRGenerated }) {
           <QrCode className="h-5 w-5" />
           Your Resident ID
         </CardTitle>
-        <CardDescription>Scan for quick identification</CardDescription>
+        <CardDescription>Scan for quick identification at gate</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center">
         {qrDataUrl ? (
           <>
-            <div className="bg-white p-3 rounded-lg border mb-3">
+            <div className="bg-white p-3 rounded-lg border mb-3 shadow-sm">
               <img 
                 src={qrDataUrl} 
                 alt="Resident QR Code" 
                 className="w-40 h-40"
               />
             </div>
-            <p className="text-xs text-muted-foreground mb-3 font-mono break-all text-center max-w-[200px]">
-              {qrValue}
+            <div className="flex gap-2 mt-2">
+              <Button variant="outline" size="sm" onClick={handleDownload}>
+                <Download className="h-4 w-4 mr-1" />
+                Download
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleRegenerate}
+                disabled={generating}
+              >
+                <RefreshCw className={`h-4 w-4 mr-1 ${generating ? 'animate-spin' : ''}`} />
+                Regenerate
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3 text-center">
+              Keep this QR code private. It's your digital ID.
             </p>
-            <Button variant="outline" size="sm" onClick={handleDownload}>
-              <Download className="h-4 w-4 mr-2" />
-              Download PNG
-            </Button>
           </>
         ) : (
           <div className="w-40 h-40 bg-muted animate-pulse rounded-lg flex items-center justify-center">

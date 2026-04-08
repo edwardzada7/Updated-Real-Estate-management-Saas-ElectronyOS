@@ -286,18 +286,20 @@ export default function ResidentDashboard() {
     }
   }
 
-  // Save QR code to profile if newly generated
-  const handleQRGenerated = async (qrCode) => {
+  // Handle QR token generated callback (for logging/refresh)
+  const handleQRGenerated = async (qrToken) => {
+    // QR token is already saved by the component, just log for debugging
+    console.log('QR token generated successfully')
+    // Optionally refresh profile data to get the new qr_token
     if (profile?.id) {
-      const { error } = await supabase
+      const { data: updatedProfile } = await supabase
         .from('profiles')
-        .update({ qr_code: qrCode })
+        .select('*')
         .eq('id', profile.id)
+        .single()
       
-      if (error) {
-        console.log('Error saving QR code:', error)
-      } else {
-        console.log('QR code saved:', qrCode)
+      if (updatedProfile) {
+        setProfile(updatedProfile)
       }
     }
   }

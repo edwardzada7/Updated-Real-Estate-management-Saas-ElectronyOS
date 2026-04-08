@@ -98,16 +98,16 @@ export default function SecurityScan() {
     const now = new Date()
 
     try {
-      // Check if it's a visitor code (5 digits) or QR code (RES-xxx format)
+      // Check if it's a visitor code (5 digits) or QR token (starts with QR and is 32+ chars)
       const isVisitorCode = /^\d{5}$/.test(code)
-      const isResidentQR = code.startsWith('RES-')
+      const isResidentQR = code.startsWith('QR') && code.length >= 32
 
       if (isResidentQR) {
-        // Verify resident QR code
+        // Verify resident QR token - ONLY use qr_token field, NOT qr_code
         const { data: residentProfile, error } = await supabase
           .from('profiles')
-          .select('id, full_name, email, role, estate_id, house_number, qr_code')
-          .eq('qr_code', code)
+          .select('id, full_name, email, role, estate_id, house_number, qr_token')
+          .eq('qr_token', code)
           .single()
 
         if (error || !residentProfile) {
@@ -115,8 +115,8 @@ export default function SecurityScan() {
             type: 'resident',
             status: 'denied',
             reason: 'Invalid QR Code',
-            message: 'This QR code is not registered in the system.',
-            code: code,
+            message: 'QR code not found. Please ensure the resident has generated their QR code.',
+            code: code.substring(0, 10) + '...',
             timestamp: now,
           })
         } else if (residentProfile.estate_id !== profile?.estate_id) {
@@ -124,8 +124,8 @@ export default function SecurityScan() {
             type: 'resident',
             status: 'denied',
             reason: 'Wrong Estate',
-            message: 'This resident is not registered in this estate.',
-            code: code,
+            message: `This resident belongs to a different estate. Access denied.`,
+            code: code.substring(0, 10) + '...',
             timestamp: now,
           })
         } else {
@@ -156,13 +156,13 @@ export default function SecurityScan() {
             status: residentStatus === 'restricted' ? 'flagged' : 'granted',
             reason: residentStatus === 'restricted' ? 'Access Flagged' : 'Resident Verified',
             message: residentStatus === 'restricted' 
-              ? 'This resident has overdue payments. Verify manually.'
-              : 'Resident verified successfully.',
+              ? 'This resident has overdue payments. Verify manually before allowing entry.'
+              : 'Resident verified successfully. Allow entry.',
             residentName: residentProfile.full_name,
             houseNumber: residentProfile.house_number || 'Not assigned',
             estateName: residentEstate?.name || 'Unknown',
             residentStatus: residentStatus,
-            code: code,
+            code: code.substring(0, 10) + '...',
             timestamp: now,
           })
         }
@@ -250,8 +250,8 @@ export default function SecurityScan() {
           type: 'unknown',
           status: 'denied',
           reason: 'Invalid Format',
-          message: 'Unrecognized code format. Use resident QR or 5-digit visitor code.',
-          code: code,
+          message: 'Unrecognized code format. Please scan a valid resident QR code or enter a 5-digit visitor code.',
+          code: code.substring(0, 20) + (code.length > 20 ? '...' : ''),
           timestamp: now,
         })
       }
@@ -365,8 +365,8 @@ export default function SecurityScan() {
                 </CardTitle>
                 <CardDescription>
                   {scanMode === 'camera' 
-                    ? 'Point camera at resident QR or enter visitor code'
-                    : 'Enter visitor code (5 digits) or resident QR value'
+                    ? 'Point camera at resident QR code or switch to manual for visitor codes'
+                    : 'Enter 5-digit visitor code or paste resident QR token'
                   }
                 </CardDescription>
               </CardHeader>
