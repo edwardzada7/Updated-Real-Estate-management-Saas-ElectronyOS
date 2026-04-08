@@ -33,6 +33,14 @@ export default function ResidentDashboard() {
   const [generatingCode, setGeneratingCode] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   
+  // Electricity purchase state
+  const [electricityAmount, setElectricityAmount] = useState('')
+  const [estimatedUnits, setEstimatedUnits] = useState(0)
+  const [electricityTokens, setElectricityTokens] = useState([])
+  const [buyingElectricity, setBuyingElectricity] = useState(false)
+  const [showTokenModal, setShowTokenModal] = useState(false)
+  const [latestToken, setLatestToken] = useState(null)
+  
   const router = useRouter()
   const supabase = createClient()
 
@@ -179,6 +187,21 @@ export default function ResidentDashboard() {
             console.log('Total due:', total)
             console.log('Overdue amount:', overdue)
           }
+          
+          // 6. Fetch electricity tokens
+          const { data: tokensData, error: tokensError } = await supabase
+            .from('electricity_tokens')
+            .select('*')
+            .eq('user_id', authUser.id)
+            .order('created_at', { ascending: false })
+            .limit(10)
+          
+          if (tokensError) {
+            console.log('Error fetching electricity tokens (table may not exist):', tokensError.message)
+          } else {
+            setElectricityTokens(tokensData || [])
+            console.log('Electricity tokens loaded:', tokensData?.length || 0)
+          }
         }
         
         console.log('=== fetchData complete ===')
@@ -266,7 +289,8 @@ export default function ResidentDashboard() {
         body: JSON.stringify({
           email: user.email,
           amount: totalDue,
-          callback_url: callbackUrl
+          callback_url: callbackUrl,
+          type: 'charges'
         })
       })
       
@@ -284,6 +308,80 @@ export default function ResidentDashboard() {
       alert('Failed to initialize payment. Please try again.')
       setPaymentLoading(false)
     }
+  }
+
+  // Calculate estimated units when amount changes
+  const handleElectricityAmountChange = (value) => {
+    setElectricityAmount(value)
+    const amount = parseFloat(value)
+    if (amount > 0 && estate?.electricity_tariff) {
+      const units = amount / estate.electricity_tariff
+      setEstimatedUnits(units)
+    } else {
+      setEstimatedUnits(0)
+    }
+  }
+
+  // Handle electricity purchase
+  const handleBuyElectricity = async () => {
+    const amount = parseFloat(electricityAmount)
+    
+    if (!amount || amount <= 0) {
+      alert('Please enter a valid amount')
+      return
+    }
+    
+    if (!estate?.electricity_tariff) {
+      alert('Estate electricity tariff not configured. Please contact admin.')
+      return
+    }
+    
+    if (!user?.email) {
+      alert('User email not found')
+      return
+    }
+    
+    setBuyingElectricity(true)
+    
+    try {
+      const callbackUrl = `${window.location.origin}/payment/callback`
+      
+      const response = await fetch('/api/payments/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          amount: amount,
+          callback_url: callbackUrl,
+          type: 'electricity',
+          metadata: {
+            amount: amount,
+            user_id: user.id
+          }
+        })
+      })
+      
+      const data = await response.json()
+      
+      if (data.authorization_url) {
+        console.log('🔌 Redirecting to Paystack for electricity payment...')
+        // Redirect to Paystack checkout
+        window.location.href = data.authorization_url
+      } else {
+        alert(data.error || 'Failed to initialize payment')
+        setBuyingElectricity(false)
+      }
+    } catch (error) {
+      console.log('❌ Electricity payment error:', error)
+      alert('Failed to initialize payment. Please try again.')
+      setBuyingElectricity(false)
+    }
+  }
+
+  // Copy token to clipboard
+  const copyToken = (token) => {
+    navigator.clipboard.writeText(token)
+    alert('Token copied to clipboard!')
   }
 
   // Handle QR token generated callback (for logging/refresh)
@@ -482,6 +580,104 @@ export default function ResidentDashboard() {
 
           {/* Resident QR Code */}
           <ResidentQRCode profile={profile} supabase={supabase} onTokenGenerated={handleQRGenerated} />
+
+          {/* Buy Electricity Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5" />
+                Buy Electricity
+              </CardTitle>
+              <CardDescription>Purchase prepaid electricity units</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!estate?.electricity_tariff ? (
+                <p className="text-sm text-muted-foreground">
+                  Electricity tariff not configured. Please contact admin.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="electricityAmount">Amount (₦)</Label>
+                    <Input
+                      id="electricityAmount"
+                      type="number"
+                      placeholder="Enter amount"
+                      value={electricityAmount}
+                      onChange={(e) => handleElectricityAmountChange(e.target.value)}
+                      min="1"
+                    />
+                  </div>
+                  
+                  {/* Estimated Units Display */}
+                  {estimatedUnits > 0 && (
+                    <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                      <p className="text-sm text-blue-800 font-medium">
+                        You will get: <span className="text-lg font-bold">{estimatedUnits.toFixed(2)}</span> units
+                      </p>
+                      <p className="text-xs text-blue-600 mt-1">
+                        Tariff: {formatNaira(estate.electricity_tariff)}/unit
+                      </p>
+                    </div>
+                  )}
+                  
+                  <Button 
+                    onClick={handleBuyElectricity} 
+                    className="w-full"
+                    disabled={!electricityAmount || parseFloat(electricityAmount) <= 0 || buyingElectricity}
+                  >
+                    {buyingElectricity ? (
+                      <span className="flex items-center gap-2">
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        Processing...
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <Zap className="h-4 w-4" />
+                        Buy Power
+                      </span>
+                    )}
+                  </Button>
+                  
+                  {/* Previous Tokens List */}
+                  {electricityTokens.length > 0 && (
+                    <div className="mt-4 pt-4 border-t">
+                      <p className="text-sm font-medium mb-3">Recent Tokens</p>
+                      <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {electricityTokens.map((tokenData) => (
+                          <div 
+                            key={tokenData.id} 
+                            className="p-3 bg-gray-50 rounded-lg border text-sm"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div>
+                                <p className="font-mono font-bold text-lg">{tokenData.token}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {new Date(tokenData.created_at).toLocaleString()}
+                                </p>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => copyToken(tokenData.token)}
+                                className="h-8"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            <div className="flex gap-4 text-xs text-muted-foreground">
+                              <span>Units: {parseFloat(tokenData.units).toFixed(2)}</span>
+                              <span>Amount: {formatNaira(tokenData.amount)}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Visitor Code Generator Card */}
           <Card className={userStatus === 'restricted' ? 'opacity-60' : ''}>

@@ -11,7 +11,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { email, amount, callback_url } = await request.json()
+    const { email, amount, callback_url, type, metadata } = await request.json()
 
     if (!email || !amount) {
       return NextResponse.json({ error: 'Email and amount are required' }, { status: 400 })
@@ -19,6 +19,15 @@ export async function POST(request) {
 
     const amountKobo = Math.round(amount * 100) // Convert to kobo
     const reference = `pay_${uuidv4().replace(/-/g, '').substring(0, 16)}`
+
+    // Prepare metadata
+    const paystackMetadata = {
+      user_id: user.id,
+      type: type || 'charges', // 'charges' or 'electricity'
+      ...metadata
+    }
+
+    console.log('💳 Initializing payment:', { type: paystackMetadata.type, amount, reference })
 
     // Initialize Paystack transaction
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -32,24 +41,24 @@ export async function POST(request) {
         amount: amountKobo,
         reference,
         callback_url,
-        metadata: {
-          user_id: user.id
-        }
+        metadata: paystackMetadata
       })
     })
 
     const result = await response.json()
 
     if (result.status) {
+      console.log('✅ Payment initialized:', result.data.reference)
       return NextResponse.json({
         authorization_url: result.data.authorization_url,
         reference: result.data.reference
       })
     } else {
+      console.log('❌ Payment initialization failed:', result.message)
       return NextResponse.json({ error: result.message }, { status: 400 })
     }
   } catch (error) {
-    console.log('Payment initialization error:', error)
+    console.log('❌ Payment initialization error:', error)
     return NextResponse.json({ error: 'Failed to initialize payment' }, { status: 500 })
   }
 }

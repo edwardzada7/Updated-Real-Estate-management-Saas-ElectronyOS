@@ -68,6 +68,24 @@ ADD COLUMN IF NOT EXISTS grace_period_days INTEGER DEFAULT 7;
 ALTER TABLE public.estates 
 ADD COLUMN IF NOT EXISTS billing_cycle TEXT DEFAULT 'monthly';
 
+-- Create electricity_tokens table for electricity vending
+-- ============================================
+CREATE TABLE IF NOT EXISTS public.electricity_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  estate_id UUID NOT NULL REFERENCES public.estates(id) ON DELETE CASCADE,
+  amount NUMERIC NOT NULL,
+  units NUMERIC NOT NULL,
+  token TEXT NOT NULL,
+  payment_reference TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Add indexes for faster electricity token lookups
+CREATE INDEX IF NOT EXISTS idx_electricity_tokens_user_id ON public.electricity_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_electricity_tokens_estate_id ON public.electricity_tokens(estate_id);
+CREATE INDEX IF NOT EXISTS idx_electricity_tokens_created_at ON public.electricity_tokens(created_at DESC);
+
 -- ============================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================
@@ -76,6 +94,7 @@ ADD COLUMN IF NOT EXISTS billing_cycle TEXT DEFAULT 'monthly';
 -- Enable RLS on all tables
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.electricity_tokens ENABLE ROW LEVEL SECURITY;
 
 -- Payments policies
 -- Users can view their own payments
@@ -104,6 +123,17 @@ CREATE POLICY IF NOT EXISTS "Users can update own notifications"
 -- Service role can insert notifications
 CREATE POLICY IF NOT EXISTS "Service role can create notifications"
   ON public.notifications FOR INSERT
+  WITH CHECK (true);
+
+-- Electricity tokens policies
+-- Users can view their own electricity tokens
+CREATE POLICY IF NOT EXISTS "Users can view own electricity tokens"
+  ON public.electricity_tokens FOR SELECT
+  USING (auth.uid() = user_id);
+
+-- Service role can insert electricity tokens (for payment processing)
+CREATE POLICY IF NOT EXISTS "Service role can create electricity tokens"
+  ON public.electricity_tokens FOR INSERT
   WITH CHECK (true);
 
 -- ============================================

@@ -33,26 +33,7 @@ export async function GET(request, { params }) {
 
     console.log('Profile estate_id:', profile.estate_id)
 
-    // 2. Calculate expected amount from pending charges
-    const { data: pendingCharges, error: chargesError } = await supabase
-      .from('charges')
-      .select('id, amount')
-      .eq('user_id', profile.id)
-      .eq('status', 'pending')
-
-    if (chargesError) {
-      console.log('FAILED: Error fetching charges', chargesError)
-      return NextResponse.json({ error: 'Failed to fetch charges' }, { status: 500 })
-    }
-
-    const expectedAmount = pendingCharges.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
-    const expectedAmountKobo = Math.round(expectedAmount * 100)
-    
-    console.log('Expected amount (Naira):', expectedAmount)
-    console.log('Expected amount (Kobo):', expectedAmountKobo)
-    console.log('Pending charges count:', pendingCharges.length)
-
-    // 3. Verify payment with Paystack using SECRET KEY
+    // 2. Verify payment with Paystack using SECRET KEY
     console.log('Calling Paystack verify endpoint...')
     
     const paystackResponse = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
@@ -66,8 +47,9 @@ export async function GET(request, { params }) {
     console.log('Paystack response status:', paystackResult.status)
     console.log('Paystack data status:', paystackResult.data?.status)
     console.log('Paystack amount (Kobo):', paystackResult.data?.amount)
+    console.log('Payment type:', paystackResult.data?.metadata?.type)
 
-    // 4. Validate Paystack response
+    // 3. Validate Paystack response
     if (!paystackResult.status) {
       console.log('FAILED: Paystack verification failed - Invalid response')
       console.log('Paystack message:', paystackResult.message)
@@ -77,7 +59,7 @@ export async function GET(request, { params }) {
       })
     }
 
-    // 5. Check payment status is "success"
+    // 4. Check payment status is "success"
     if (paystackResult.data.status !== 'success') {
       console.log('FAILED: Payment status is not success')
       console.log('Actual status:', paystackResult.data.status)
@@ -87,37 +69,49 @@ export async function GET(request, { params }) {
       })
     }
 
-    // 6. Verify amount matches expected amount
     const paidAmountKobo = paystackResult.data.amount
     const paidAmountNaira = paidAmountKobo / 100
+    const paymentType = paystackResult.data.metadata?.type || 'charges'
 
-    // Allow 1 kobo tolerance for rounding
-    if (Math.abs(paidAmountKobo - expectedAmountKobo) > 1) {
-      console.log('FAILED: Amount mismatch')
-      console.log('Paid (Kobo):', paidAmountKobo)
-      console.log('Expected (Kobo):', expectedAmountKobo)
-      console.log('Difference:', Math.abs(paidAmountKobo - expectedAmountKobo))
+    // 5. For charges payment, validate amount matches pending charges
+    if (paymentType === 'charges') {
+      const { data: pendingCharges, error: chargesError } = await supabase
+        .from('charges')
+        .select('id, amount')
+        .eq('user_id', profile.id)
+        .eq('status', 'pending')
+
+      if (chargesError) {
+        console.log('FAILED: Error fetching charges', chargesError)
+        return NextResponse.json({ error: 'Failed to fetch charges' }, { status: 500 })
+      }
+
+      const expectedAmount = pendingCharges.reduce((sum, charge) => sum + (parseFloat(charge.amount) || 0), 0)
+      const expectedAmountKobo = Math.round(expectedAmount * 100)
       
-      // Log failed attempt
-      await supabase.from('payment_logs').insert({
-        id: uuidv4(),
-        user_id: profile.id,
-        reference: reference,
-        expected_amount: expectedAmount,
-        paid_amount: paidAmountNaira,
-        status: 'failed',
-        reason: 'Amount mismatch',
-        created_at: new Date().toISOString()
-      }).catch(err => console.log('Log insert error:', err))
+      console.log('Expected amount (Naira):', expectedAmount)
+      console.log('Expected amount (Kobo):', expectedAmountKobo)
+      console.log('Pending charges count:', pendingCharges.length)
 
-      return NextResponse.json({
-        status: 'failed',
-        message: 'Payment verification failed: Amount mismatch'
-      })
+      // Verify amount matches expected amount (allow 1 kobo tolerance)
+      if (Math.abs(paidAmountKobo - expectedAmountKobo) > 1) {
+        console.log('FAILED: Amount mismatch')
+        console.log('Paid (Kobo):', paidAmountKobo)
+        console.log('Expected (Kobo):', expectedAmountKobo)
+        
+        return NextResponse.json({
+          status: 'failed',
+          message: 'Payment verification failed: Amount mismatch'
+        })
+      }
     }
 
     console.log('✓ Payment verified successfully')
     console.log('Amount paid:', paidAmountNaira)
+
+    // Get payment metadata to determine payment type
+    const paymentType = paystackResult.data.metadata?.type || 'charges'
+    console.log('Payment type:', paymentType)
 
     // 7. Check if this reference was already processed
     const { data: existingPayment } = await supabase
@@ -135,8 +129,115 @@ export async function GET(request, { params }) {
       })
     }
 
-    // 8. Mark all pending charges as paid
-    const chargeIds = pendingCharges.map(c => c.id)
+    // Handle different payment types
+    if (paymentType === 'electricity') {
+      console.log('🔌 Processing electricity payment...')
+      
+      // Get estate tariff
+      const { data: estate } = await supabase
+        .from('estates')
+        .select('electricity_tariff')
+        .eq('id', profile.estate_id)
+        .single()
+
+      if (!estate || !estate.electricity_tariff) {
+        console.log('❌ Estate tariff not found')
+        return NextResponse.json({
+          status: 'failed',
+          message: 'Estate electricity tariff not configured'
+        })
+      }
+
+      // Calculate units
+      const units = paidAmountNaira / estate.electricity_tariff
+      console.log('Units calculated:', units, '(Amount:', paidAmountNaira, '/ Tariff:', estate.electricity_tariff, ')')
+
+      // Generate electricity token (12-digit)
+      const token = Math.random().toString().slice(2, 14)
+      console.log('Generated token:', token)
+
+      // Insert electricity token
+      const { error: tokenError } = await supabase
+        .from('electricity_tokens')
+        .insert({
+          id: uuidv4(),
+          user_id: profile.id,
+          estate_id: profile.estate_id,
+          amount: paidAmountNaira,
+          units: units,
+          token: token,
+          payment_reference: reference,
+          created_at: new Date().toISOString()
+        })
+
+      if (tokenError) {
+        console.log('❌ Failed to create electricity token:', tokenError)
+        return NextResponse.json({
+          status: 'failed',
+          message: 'Failed to generate electricity token'
+        })
+      }
+
+      console.log('✅ Electricity token created')
+
+      // Insert payment record
+      await supabase
+        .from('payments')
+        .insert({
+          id: uuidv4(),
+          user_id: profile.id,
+          estate_id: profile.estate_id,
+          amount: paidAmountNaira,
+          reference: reference,
+          status: 'success',
+          metadata: { type: 'electricity', units, token },
+          created_at: new Date().toISOString()
+        })
+
+      // Create notification
+      const formattedAmount = new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: 'NGN',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(paidAmountNaira).replace('NGN', '₦')
+
+      await supabase
+        .from('notifications')
+        .insert({
+          user_id: profile.id,
+          title: 'Electricity Token Generated',
+          message: `Token: ${token} | Units: ${units.toFixed(2)} | Amount: ${formattedAmount}`,
+          type: 'electricity',
+          link: '/resident/dashboard',
+          metadata: { token, units, amount: paidAmountNaira },
+          read: false,
+          created_at: new Date().toISOString()
+        })
+
+      console.log('✅ Electricity purchase complete')
+
+      return NextResponse.json({
+        status: 'success',
+        message: 'Electricity purchased successfully',
+        amount: paidAmountNaira,
+        token: token,
+        units: units
+      })
+
+    } else {
+      // Handle charges payment (existing logic)
+      console.log('💰 Processing charges payment...')
+      
+      // Get pending charges again for processing
+      const { data: pendingCharges } = await supabase
+        .from('charges')
+        .select('id, amount')
+        .eq('user_id', profile.id)
+        .eq('status', 'pending')
+      
+      // 8. Mark all pending charges as paid
+      const chargeIds = pendingCharges.map(c => c.id)
     
     const { error: updateError } = await supabase
       .from('charges')
@@ -160,6 +261,7 @@ export async function GET(request, { params }) {
         amount: paidAmountNaira,
         reference: reference,
         status: 'success',
+        metadata: { type: 'charges' },
         created_at: new Date().toISOString()
       })
 
@@ -207,6 +309,7 @@ export async function GET(request, { params }) {
       message: 'Payment successful',
       amount: paidAmountNaira
     })
+    } // End of else block for charges payment
 
   } catch (error) {
     console.log('=== Payment Verification Error ===')
