@@ -481,7 +481,7 @@ export default function ResidentDashboard() {
           </Card>
 
           {/* Resident QR Code */}
-          <ResidentQRCode profile={profile} onQRGenerated={handleQRGenerated} />
+          <ResidentQRCode profile={profile} supabase={supabase} onTokenGenerated={handleQRGenerated} />
 
           {/* Visitor Code Generator Card */}
           <Card className={userStatus === 'restricted' ? 'opacity-60' : ''}>

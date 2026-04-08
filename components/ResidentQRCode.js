@@ -25,12 +25,15 @@ export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) 
 
   useEffect(() => {
     if (profile) {
+      console.log('🔍 Profile loaded:', { id: profile.id, has_qr_token: !!profile.qr_token })
       if (profile.qr_token) {
         // Use existing token
+        console.log('✅ Using existing QR token:', profile.qr_token.substring(0, 10) + '...')
         setQrToken(profile.qr_token)
         generateQRImage(profile.qr_token)
       } else {
         // Generate new secure token
+        console.log('🆕 No QR token found, generating new one...')
         generateNewToken()
       }
     }
@@ -44,6 +47,7 @@ export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) 
     
     try {
       const newToken = generateSecureToken()
+      console.log('🔐 Generated new token:', newToken.substring(0, 10) + '...')
       
       // Save to database
       const { error } = await supabase
@@ -52,8 +56,9 @@ export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) 
         .eq('id', profile.id)
       
       if (error) {
-        console.error('Error saving QR token:', error)
+        console.error('❌ Error saving QR token:', error)
       } else {
+        console.log('✅ QR token saved to database')
         setQrToken(newToken)
         generateQRImage(newToken)
         if (onTokenGenerated) {
@@ -61,7 +66,7 @@ export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) 
         }
       }
     } catch (err) {
-      console.error('Error generating token:', err)
+      console.error('❌ Error generating token:', err)
     }
     
     setGenerating(false)
@@ -137,6 +142,28 @@ export default function ResidentQRCode({ profile, supabase, onTokenGenerated }) 
                 className="w-40 h-40"
               />
             </div>
+            
+            {/* Token Text Display */}
+            {qrToken && (
+              <div className="w-full mb-3 p-2 bg-muted rounded text-center">
+                <p className="text-xs text-muted-foreground mb-1">Token ID:</p>
+                <code className="text-xs font-mono break-all select-all">
+                  {qrToken}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 h-6 text-xs"
+                  onClick={() => {
+                    navigator.clipboard.writeText(qrToken)
+                    alert('Token copied to clipboard!')
+                  }}
+                >
+                  Copy Token
+                </Button>
+              </div>
+            )}
+            
             <div className="flex gap-2 mt-2">
               <Button variant="outline" size="sm" onClick={handleDownload}>
                 <Download className="h-4 w-4 mr-1" />

@@ -90,27 +90,36 @@ export default function SecurityScan() {
     setCodeInput('')
   }
 
-  // Verify resident by QR code or visitor code
+  // Verify resident by QR token or visitor code
   const verifyResident = async (code) => {
     setVerifying(true)
     setVerificationResult(null)
 
     const now = new Date()
+    
+    console.log('🔍 Verifying code:', code)
+    console.log('📏 Code length:', code.length)
 
     try {
-      // Check if it's a visitor code (5 digits) or QR token (starts with QR and is 32+ chars)
+      // Check if it's a visitor code (5 digits) or QR token (32+ chars)
       const isVisitorCode = /^\d{5}$/.test(code)
-      const isResidentQR = code.startsWith('QR') && code.length >= 32
+      const isResidentQR = code.length >= 32
+      
+      console.log('🎯 Detection:', { isVisitorCode, isResidentQR })
 
       if (isResidentQR) {
-        // Verify resident QR token - ONLY use qr_token field, NOT qr_code
+        console.log('🔐 Processing as QR token...')
+        // Verify resident QR token - ONLY use qr_token field
         const { data: residentProfile, error } = await supabase
           .from('profiles')
           .select('id, full_name, email, role, estate_id, house_number, qr_token')
           .eq('qr_token', code)
           .single()
 
+        console.log('📊 Query result:', { found: !!residentProfile, error: error?.message })
+
         if (error || !residentProfile) {
+          console.log('❌ QR token not found in database')
           setVerificationResult({
             type: 'resident',
             status: 'denied',
@@ -120,6 +129,7 @@ export default function SecurityScan() {
             timestamp: now,
           })
         } else if (residentProfile.estate_id !== profile?.estate_id) {
+          console.log('❌ Wrong estate:', { resident_estate: residentProfile.estate_id, security_estate: profile?.estate_id })
           setVerificationResult({
             type: 'resident',
             status: 'denied',
@@ -129,6 +139,7 @@ export default function SecurityScan() {
             timestamp: now,
           })
         } else {
+          console.log('✅ Resident verified, checking payment status...')
           // Check resident's payment status
           const { data: charges } = await supabase
             .from('charges')
@@ -143,6 +154,8 @@ export default function SecurityScan() {
           if (totalDue > 0) {
             residentStatus = hasOverdue ? 'restricted' : 'grace'
           }
+
+          console.log('💰 Payment status:', { totalDue, hasOverdue, residentStatus })
 
           // Get estate name
           const { data: residentEstate } = await supabase
@@ -246,11 +259,12 @@ export default function SecurityScan() {
           })
         }
       } else {
+        console.log('❌ Invalid code format')
         setVerificationResult({
           type: 'unknown',
           status: 'denied',
           reason: 'Invalid Format',
-          message: 'Unrecognized code format. Please scan a valid resident QR code or enter a 5-digit visitor code.',
+          message: 'Unrecognized code format. Please scan a valid resident QR code (32+ chars) or enter a 5-digit visitor code.',
           code: code.substring(0, 20) + (code.length > 20 ? '...' : ''),
           timestamp: now,
         })
@@ -262,13 +276,13 @@ export default function SecurityScan() {
       }
 
     } catch (err) {
-      console.error('Verification error:', err)
+      console.error('❌ Verification error:', err)
       setVerificationResult({
         type: 'error',
         status: 'denied',
         reason: 'Error',
-        message: 'An error occurred during verification.',
-        code: code,
+        message: 'An error occurred during verification. Please try again.',
+        code: code.substring(0, 20) + (code.length > 20 ? '...' : ''),
         timestamp: now,
       })
     }
