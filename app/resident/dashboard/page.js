@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2, Wallet } from 'lucide-react'
+import NotificationBell from '@/components/NotificationBell'
 
 export default function ResidentDashboard() {
   const [user, setUser] = useState(null)
@@ -316,6 +317,8 @@ export default function ResidentDashboard() {
             }`}>
               {userStatus === 'active' ? 'Active' : userStatus === 'grace' ? 'Grace Period' : 'Restricted'}
             </span>
+            {/* Notification Bell */}
+            <NotificationBell />
             <Button variant="outline" onClick={handleLogout}>
               <LogOut className="h-4 w-4 mr-2" />
               Logout
