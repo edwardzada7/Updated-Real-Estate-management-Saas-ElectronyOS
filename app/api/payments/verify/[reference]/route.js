@@ -169,6 +169,37 @@ export async function GET(request, { params }) {
       console.log('✓ Payment record created')
     }
 
+    // 10. Insert payment success notification
+    const formattedAmount = new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(paidAmountNaira).replace('NGN', '₦')
+
+    const { error: notificationError } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: profile.id,
+        title: 'Payment Successful',
+        message: `Your payment of ${formattedAmount} was successful`,
+        type: 'payment',
+        link: '/resident/dashboard',
+        metadata: {
+          amount: paidAmountNaira,
+          reference: reference,
+          charges_paid: chargeIds.length
+        },
+        read: false,
+        created_at: new Date().toISOString()
+      })
+
+    if (notificationError) {
+      console.log('ERROR: Failed to insert notification', notificationError)
+    } else {
+      console.log('✓ Payment notification created')
+    }
+
     console.log('=== Payment Verification Complete ===')
 
     return NextResponse.json({
