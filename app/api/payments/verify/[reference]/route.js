@@ -150,30 +150,65 @@ export async function GET(request, { params }) {
       const token = String(Math.floor(100000000000 + Math.random() * 900000000000))
       console.log('🔑 Generated token:', token)
 
+      // Prepare token data for insert (only include fields that exist in DB)
+      const tokenData = {
+        user_id: profile.id,
+        estate_id: profile.estate_id,
+        amount: paidAmountNaira,
+        units: units,
+        token: token
+      }
+      
+      console.log('💾 Inserting electricity token:', {
+        user_id: tokenData.user_id,
+        estate_id: tokenData.estate_id,
+        amount: tokenData.amount,
+        units: tokenData.units,
+        token: tokenData.token
+      })
+
       // Insert electricity token
-      const { error: tokenError } = await supabase
+      const { data: insertedToken, error: tokenError } = await supabase
         .from('electricity_tokens')
-        .insert({
-          id: uuidv4(),
-          user_id: profile.id,
-          estate_id: profile.estate_id,
-          amount: paidAmountNaira,
-          units: units,
-          token: token,
-          payment_reference: reference,
-          created_at: new Date().toISOString()
-        })
+        .insert(tokenData)
+        .select()
 
       if (tokenError) {
-        console.log('❌ Failed to create electricity token:', tokenError)
+        console.log('❌ TOKEN INSERT ERROR:', tokenError)
+        console.log('Error details:', {
+          message: tokenError.message,
+          details: tokenError.details,
+          hint: tokenError.hint,
+          code: tokenError.code
+        })
+        
+        // Check if it's a schema error (table/column doesn't exist)
+        if (tokenError.code === 'PGRST204' || tokenError.message?.includes('schema cache')) {
+          return NextResponse.json({
+            status: 'failed',
+            message: 'Database not configured. Please run SQL migration to create electricity_tokens table.',
+            error: 'Missing table or column in database',
+            migration_required: true
+          }, { status: 500 })
+        }
+        
         return NextResponse.json({
           status: 'failed',
           message: 'Failed to generate electricity token',
-          error: tokenError.message
+          error: tokenError.message,
+          details: tokenError.details
         }, { status: 500 })
       }
 
-      console.log('✅ Electricity token created in database')
+      if (!insertedToken || insertedToken.length === 0) {
+        console.log('❌ Token insert returned no data')
+        return NextResponse.json({
+          status: 'failed',
+          message: 'Failed to verify token creation'
+        }, { status: 500 })
+      }
+
+      console.log('✅ Electricity token created in database:', insertedToken[0])
 
       // Insert payment record
       const { error: paymentError } = await supabase
