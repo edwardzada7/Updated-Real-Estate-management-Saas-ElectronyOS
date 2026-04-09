@@ -109,9 +109,7 @@ export async function GET(request, { params }) {
     console.log('✓ Payment verified successfully')
     console.log('Amount paid:', paidAmountNaira)
 
-    // Get payment metadata to determine payment type
-    const paymentType = paystackResult.data.metadata?.type || 'charges'
-    console.log('Payment type:', paymentType)
+   
 
     // 7. Check if this reference was already processed
     const { data: existingPayment } = await supabase
@@ -133,28 +131,24 @@ export async function GET(request, { params }) {
     if (paymentType === 'electricity') {
       console.log('🔌 Processing electricity payment...')
       
-      // Get estate tariff
-      const { data: estate } = await supabase
-        .from('estates')
-        .select('electricity_tariff')
-        .eq('id', profile.estate_id)
-        .single()
-
-      if (!estate || !estate.electricity_tariff) {
-        console.log('❌ Estate tariff not found')
+      // Get tariff from metadata (passed from frontend)
+      const tariff = paystackResult.data.metadata?.tariff
+      
+      if (!tariff) {
+        console.log('❌ Tariff not found in payment metadata')
         return NextResponse.json({
           status: 'failed',
-          message: 'Estate electricity tariff not configured'
+          message: 'Electricity tariff not provided in payment'
         })
       }
 
-      // Calculate units
-      const units = paidAmountNaira / estate.electricity_tariff
-      console.log('Units calculated:', units, '(Amount:', paidAmountNaira, '/ Tariff:', estate.electricity_tariff, ')')
+      // Calculate units using paid amount and tariff
+      const units = paidAmountNaira / tariff
+      console.log('💡 Units calculated:', units, '(Amount:', paidAmountNaira, '/ Tariff:', tariff, ')')
 
-      // Generate electricity token (12-digit)
-      const token = Math.random().toString().slice(2, 14)
-      console.log('Generated token:', token)
+      // Generate electricity token (12-digit number)
+      const token = String(Math.floor(100000000000 + Math.random() * 900000000000))
+      console.log('🔑 Generated token:', token)
 
       // Insert electricity token
       const { error: tokenError } = await supabase
@@ -174,14 +168,15 @@ export async function GET(request, { params }) {
         console.log('❌ Failed to create electricity token:', tokenError)
         return NextResponse.json({
           status: 'failed',
-          message: 'Failed to generate electricity token'
-        })
+          message: 'Failed to generate electricity token',
+          error: tokenError.message
+        }, { status: 500 })
       }
 
-      console.log('✅ Electricity token created')
+      console.log('✅ Electricity token created in database')
 
       // Insert payment record
-      await supabase
+      const { error: paymentError } = await supabase
         .from('payments')
         .insert({
           id: uuidv4(),
@@ -190,9 +185,15 @@ export async function GET(request, { params }) {
           amount: paidAmountNaira,
           reference: reference,
           status: 'success',
-          metadata: { type: 'electricity', units, token },
+          metadata: { type: 'electricity', units, token, tariff },
           created_at: new Date().toISOString()
         })
+
+      if (paymentError) {
+        console.log('⚠️ Warning: Failed to insert payment record:', paymentError)
+      } else {
+        console.log('✅ Payment record created')
+      }
 
       // Create notification
       const formattedAmount = new Intl.NumberFormat('en-NG', {
@@ -202,7 +203,7 @@ export async function GET(request, { params }) {
         maximumFractionDigits: 0,
       }).format(paidAmountNaira).replace('NGN', '₦')
 
-      await supabase
+      const { error: notifError } = await supabase
         .from('notifications')
         .insert({
           user_id: profile.id,
@@ -215,7 +216,13 @@ export async function GET(request, { params }) {
           created_at: new Date().toISOString()
         })
 
-      console.log('✅ Electricity purchase complete')
+      if (notifError) {
+        console.log('⚠️ Warning: Failed to create notification:', notifError)
+      } else {
+        console.log('✅ Notification created')
+      }
+
+      console.log('=== Electricity Purchase Complete ===')
 
       return NextResponse.json({
         status: 'success',

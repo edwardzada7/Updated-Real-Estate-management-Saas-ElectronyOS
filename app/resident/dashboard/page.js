@@ -345,6 +345,9 @@ export default function ResidentDashboard() {
     
     try {
       const callbackUrl = `${window.location.origin}/payment/callback`
+      const units = amount / estate.electricity_tariff
+      
+      console.log('🔌 Initiating electricity purchase:', { amount, units, tariff: estate.electricity_tariff })
       
       const response = await fetch('/api/payments/initialize', {
         method: 'POST',
@@ -355,7 +358,10 @@ export default function ResidentDashboard() {
           callback_url: callbackUrl,
           type: 'electricity',
           metadata: {
+            type: 'electricity',
             amount: amount,
+            units: units,
+            tariff: estate.electricity_tariff,
             user_id: user.id
           }
         })
