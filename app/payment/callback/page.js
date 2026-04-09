@@ -10,9 +10,28 @@ function CallbackHandler() {
   useEffect(() => {
     const reference = searchParams.get('reference')
 
-    if (reference) {
-      router.push(`/api/payments/verify/${reference}`)
+    const verifyPayment = async () => {
+      if (!reference) return
+
+      try {
+        const res = await fetch(`/api/payments/verify/${reference}`)
+        const data = await res.json()
+
+        console.log('Verification response:', data)
+
+        if (data.status === 'success') {
+          // Redirect to dashboard with success
+          router.push('/resident/dashboard?payment=success')
+        } else {
+          router.push('/resident/dashboard?payment=failed')
+        }
+      } catch (err) {
+        console.error('Verification error:', err)
+        router.push('/resident/dashboard?payment=error')
+      }
     }
+
+    verifyPayment()
   }, [searchParams, router])
 
   return <p>Verifying payment...</p>
