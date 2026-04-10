@@ -41,7 +41,6 @@ export default function RegisterPage() {
 
           {/* Resident Registration */}
           
-        
 
         <p className="text-sm text-center text-muted-foreground mt-6">
           Already have an account?{' '}
