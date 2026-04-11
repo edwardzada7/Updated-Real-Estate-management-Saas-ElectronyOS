@@ -56,7 +56,7 @@ export default function LoginPage() {
       if (data.user) {
         // Fetch user profile with role and estate_id (create if not exists)
         const profile = await getUserProfile(data.user.id)
-
+      }
 if (!profile) {
   setError('Account setup incomplete. Please contact admin.')
   setLoading(false)
