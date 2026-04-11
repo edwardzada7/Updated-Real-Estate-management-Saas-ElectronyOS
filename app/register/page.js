@@ -40,27 +40,7 @@ export default function RegisterPage() {
           </Card>
 
           {/* Resident Registration */}
-          <Card className="hover:border-primary transition-colors">
-            <CardHeader className="text-center">
-              <User className="h-12 w-12 mx-auto text-primary mb-2" />
-              <CardTitle>Resident Registration</CardTitle>
-              <CardDescription>
-                Register as a resident to join an existing estate
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul className="text-sm text-muted-foreground space-y-2 mb-4">
-                <li>• Join an existing estate</li>
-                <li>• Generate visitor codes</li>
-                <li>• View charges and payments</li>
-              </ul>
-              <Link href="/register/resident">
-                <Button variant="outline" className="w-full">
-                  Register as Resident
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          
         </div>
 
         <p className="text-sm text-center text-muted-foreground mt-6">
