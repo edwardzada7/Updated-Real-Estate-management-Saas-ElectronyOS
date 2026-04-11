@@ -21,27 +21,20 @@ export default function LoginPage() {
 
   // Helper function to ensure profile exists
   const ensureProfileExists = async (userId, userEmail) => {
-    const { data: existingProfile } = await supabase
-      .from('profiles')
-      .select('id, role, estate_id')
-      .eq('id', userId)
-      .single()
+    const getUserProfile = async (userId) => {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('role, estate_id')
+    .eq('id', userId)
+    .single()
 
-    if (!existingProfile) {
-      // Create profile if it doesn't exist (default to resident, no estate)
-      await supabase
-        .from('profiles')
-        .insert({
-          id: userId,
-          email: userEmail,
-          role: 'resident',
-          estate_id: null,
-          created_at: new Date().toISOString(),
-        })
-      return { role: 'resident', estate_id: null }
-    }
-    return existingProfile
+  if (error || !data) {
+    console.error('Profile fetch error:', error)
+    return null
   }
+
+  return data
+}
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -62,8 +55,15 @@ export default function LoginPage() {
 
       if (data.user) {
         // Fetch user profile with role and estate_id (create if not exists)
-        const profile = await ensureProfileExists(data.user.id, data.user.email)
-        const role = profile?.role || 'resident'
+        const profile = await getUserProfile(data.user.id)
+
+if (!profile) {
+  setError('Account setup incomplete. Please contact admin.')
+  setLoading(false)
+  return
+}
+
+const role = profile.role
 
         // Redirect based on role
         switch (role) {
