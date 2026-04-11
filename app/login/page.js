@@ -37,45 +37,48 @@ export default function LoginPage() {
 }
 
   const handleLogin = async (e) => {
-    e.preventDefault()
-    setError('')
-    setLoading(true)
+  e.preventDefault()
+  setError('')
+  setLoading(true)
 
-    try {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+  try {
+    const { data, error: signInError } =
+      await supabase.auth.signInWithPassword({
         email,
         password,
       })
 
-      if (signInError) {
-        setError(signInError.message)
+    if (signInError) {
+      setError(signInError.message)
+      setLoading(false)
+      return
+    }
+
+    if (data.user) {
+      const profile = await getUserProfile(data.user.id)
+
+      if (!profile) {
+        setError('Account setup incomplete. Please contact admin.')
         setLoading(false)
         return
       }
 
-      if (data.user) {
-        // Fetch user profile with role and estate_id (create if not exists)
-        const profile = await getUserProfile(data.user.id)
+      const role = profile.role
+
+      if (role === 'admin') {
+        router.push('/admin/dashboard')
+      } else if (role === 'security') {
+        router.push('/security/scan')
+      } else {
+        router.push('/resident/dashboard')
       }
-if (!profile) {
-  setError('Account setup incomplete. Please contact admin.')
-  setLoading(false)
-  return
+    }
+  } catch (err) {
+    setError('An unexpected error occurred')
+  } finally {
+    setLoading(false)
+  }
 }
-
-const role = profile.role
-
-        // Redirect based on role
-        switch (role) {
-          case 'admin':
-            router.push('/admin/dashboard')
-            break
-          case 'security':
-            router.push('/security/scan')
-            break
-          default:
-            router.push('/resident/dashboard')
-        }
       }
     } catch (err) {
       setError('An unexpected error occurred')
