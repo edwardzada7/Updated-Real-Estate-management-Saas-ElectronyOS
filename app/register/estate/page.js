@@ -99,7 +99,7 @@ export default function EstateRegistrationPage() {
           console.error('Profile creation error:', profileError)
         }
 
-        if (authData.session) {
+        if {
           router.push('/admin/dashboard')
         } else {
           setSuccess('Registration successful! Please check your email to confirm your account.')
