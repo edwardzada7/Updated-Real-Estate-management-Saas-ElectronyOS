@@ -40,7 +40,6 @@ export default function RegisterPage() {
           </Card>
 
           {/* Resident Registration */}
-
   
 
         <p className="text-sm text-center text-muted-foreground mt-6">
