@@ -22,6 +22,7 @@ export default function EstateRegistrationPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+
   const router = useRouter()
   const supabase = createClient()
 
@@ -44,7 +45,7 @@ export default function EstateRegistrationPage() {
     }
 
     try {
-      // 1. Sign up the user
+      // ✅ 1. SIGN UP USER (ADMIN)
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -62,52 +63,65 @@ export default function EstateRegistrationPage() {
         return
       }
 
-      if (authData.user) {
-        // 2. Create estate record
-        const { data: estateData, error: estateError } = await supabase
-          .from('estates')
-          .insert({
-            name: estateName,
-            address: address,
-            phone: phone,
-            admin_id: authData.user.id,
-          })
-          .select()
-          .single()
-
-        if (estateError) {
-          console.error('Estate creation error:', estateError)
-          setError('Failed to create estate. Please try again.')
-          setLoading(false)
-          return
-        }
-
-        // 3. Create profile with admin role and estate_id
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert({
-            id: authData.user.id,
-            email: email,
-            full_name: fullName,
-            phone: phone,
-            role: 'admin',
-            estate_id: estateData.id,
-            created_at: new Date().toISOString(),
-          })
-
-        if (profileError) {
-          console.error('Profile creation error:', profileError)
-        }
-
-        if (authData.session) {
-          router.push('/admin/dashboard')
-        } else {
-          setSuccess('Registration successful! Please check your email to confirm your account.')
-        }
+      if (!authData?.user) {
+        setError('User creation failed. Please try again.')
+        setLoading(false)
+        return
       }
+
+      const userId = authData.user.id
+
+      // ✅ 2. CREATE ESTATE
+      const { data: estateData, error: estateError } = await supabase
+        .from('estates')
+        .insert({
+          name: estateName,
+          address: address,
+          phone: phone,
+          admin_id: userId,
+        })
+        .select()
+        .single()
+
+      if (estateError || !estateData) {
+        console.error('Estate creation error:', estateError)
+        setError('Failed to create estate. Please try again.')
+        setLoading(false)
+        return
+      }
+
+      // ✅ 3. CREATE / UPDATE PROFILE (SAFE UPSERT)
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          id: userId,
+          email: email,
+          full_name: fullName,
+          phone: phone,
+          role: 'admin',
+          estate_id: estateData.id,
+          created_at: new Date().toISOString(),
+        })
+
+      if (profileError) {
+        console.error('Profile creation error:', profileError)
+        setError('Failed to create admin profile')
+        setLoading(false)
+        return
+      }
+
+      // ✅ 4. FORCE CORRECT REDIRECT (NO SESSION DEPENDENCY)
+      setSuccess('Estate created successfully! Redirecting...')
+
+      setTimeout(() => {
+        router.push('/admin/dashboard')
+      }, 1500)
+
     } catch (err) {
+      console.error(err)
       setError('An unexpected error occurred')
     }
+
     setLoading(false)
   }
 
@@ -123,6 +137,7 @@ export default function EstateRegistrationPage() {
             Register your estate and become its administrator
           </CardDescription>
         </CardHeader>
+
         <form onSubmit={handleRegister}>
           <CardContent className="space-y-4">
             {error && (
@@ -131,6 +146,7 @@ export default function EstateRegistrationPage() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
+
             {success && (
               <Alert>
                 <CheckCircle className="h-4 w-4" />
@@ -140,22 +156,22 @@ export default function EstateRegistrationPage() {
 
             <div className="border-b pb-4">
               <h3 className="font-medium mb-3">Estate Information</h3>
+
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label htmlFor="estateName">Estate Name</Label>
                   <Input
                     id="estateName"
-                    placeholder="Sunrise Gardens Estate"
                     value={estateName}
                     onChange={(e) => setEstateName(e.target.value)}
                     required
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="address">Address</Label>
                   <Input
                     id="address"
-                    placeholder="123 Main Street, City"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     required
@@ -166,56 +182,56 @@ export default function EstateRegistrationPage() {
 
             <div>
               <h3 className="font-medium mb-3">Admin Account</h3>
+
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label htmlFor="fullName">Full Name</Label>
                   <Input
                     id="fullName"
-                    placeholder="John Doe"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     required
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone</Label>
                   <Input
                     id="phone"
                     type="tel"
-                    placeholder="+1 234 567 8900"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     required
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
                   <Input
                     id="password"
                     type="password"
-                    placeholder="Create a password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirm Password</Label>
                   <Input
                     id="confirmPassword"
                     type="password"
-                    placeholder="Confirm your password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
@@ -224,10 +240,12 @@ export default function EstateRegistrationPage() {
               </div>
             </div>
           </CardContent>
+
           <CardFooter className="flex flex-col space-y-4">
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Creating Estate...' : 'Register Estate'}
             </Button>
+
             <p className="text-sm text-center text-muted-foreground">
               <Link href="/register" className="text-primary hover:underline">
                 Back to registration options
