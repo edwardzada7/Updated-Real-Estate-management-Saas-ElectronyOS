@@ -16,72 +16,67 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
   const router = useRouter()
   const supabase = createClient()
 
-  // Helper function to ensure profile exists
-  const ensureProfileExists = async (userId, userEmail) => {
-    const getUserProfile = async (userId) => {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role, estate_id')
-    .eq('id', userId)
-    .single()
+  // Fetch profile
+  const getUserProfile = async (userId) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('role, estate_id')
+      .eq('id', userId)
+      .single()
 
-  if (error || !data) {
-    console.error('Profile fetch error:', error)
-    return null
-  }
-
-  return data
-}
-
-  const handleLogin = async (e) => {
-  e.preventDefault()
-  setError('')
-  setLoading(true)
-
-  try {
-    const { data, error: signInError } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-    if (signInError) {
-      setError(signInError.message)
-      setLoading(false)
-      return
+    if (error || !data) {
+      console.error('Profile fetch error:', error)
+      return null
     }
 
-    if (data.user) {
-      const profile = await getUserProfile(data.user.id)
+    return data
+  }
 
-      if (!profile) {
-        setError('Account setup incomplete. Please contact admin.')
+  const handleLogin = async (e) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+
+      if (signInError) {
+        setError(signInError.message)
         setLoading(false)
         return
       }
 
-      const role = profile.role
+      if (data.user) {
+        const profile = await getUserProfile(data.user.id)
 
-      if (role === 'admin') {
-        router.push('/admin/dashboard')
-      } else if (role === 'security') {
-        router.push('/security/scan')
-      } else {
-        router.push('/resident/dashboard')
-      }
-    }
-  } catch (err) {
-    setError('An unexpected error occurred')
-  } finally {
-    setLoading(false)
-  }
-}
+        if (!profile) {
+          setError('Account setup incomplete. Please contact admin.')
+          setLoading(false)
+          return
+        }
+
+        const role = profile.role
+
+        if (role === 'admin') {
+          router.push('/admin/dashboard')
+        } else if (role === 'security') {
+          router.push('/security/scan')
+        } else {
+          router.push('/resident/dashboard')
+        }
       }
     } catch (err) {
+      console.error(err)
       setError('An unexpected error occurred')
+    } finally {
       setLoading(false)
     }
   }
@@ -90,11 +85,14 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">Welcome Back</CardTitle>
+          <CardTitle className="text-2xl font-bold text-center">
+            Welcome Back
+          </CardTitle>
           <CardDescription className="text-center">
             Enter your credentials to access your dashboard
           </CardDescription>
         </CardHeader>
+
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
             {error && (
@@ -103,46 +101,41 @@ export default function LoginPage() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
+
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label>Email</Label>
               <Input
-                id="email"
                 type="email"
-                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label>Password</Label>
               <Input
-                id="password"
                 type="password"
-                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
           </CardContent>
+
           <CardFooter className="flex flex-col space-y-4">
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <span className="flex items-center gap-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  Signing in...
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  <LogIn className="h-4 w-4" />
+              {loading ? 'Signing in...' : (
+                <>
+                  <LogIn className="h-4 w-4 mr-2" />
                   Sign In
-                </span>
+                </>
               )}
             </Button>
+
             <p className="text-sm text-center text-muted-foreground">
               Don't have an account?{' '}
-              <Link href="/register" className="text-primary hover:underline font-medium">
+              <Link href="/register" className="text-primary hover:underline">
                 Register here
               </Link>
             </p>
