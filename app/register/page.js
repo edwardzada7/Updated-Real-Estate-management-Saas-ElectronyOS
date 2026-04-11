@@ -15,7 +15,7 @@ export default function RegisterPage() {
           <p className="text-muted-foreground mt-2">Choose your registration type</p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="flex justify-center">
           {/* Estate Registration */}
           <Card className="hover:border-primary transition-colors">
             <CardHeader className="text-center">
