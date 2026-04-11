@@ -1,8 +1,8 @@
 import './globals.css'
 
 export const metadata = {
-  title: 'Role-Based Dashboard',
-  description: 'A secure role-based dashboard with Supabase authentication',
+  title: 'ElectronyOS',
+  description: 'All in one Real Estate Management System',
 }
 
 export default function RootLayout({ children }) {
