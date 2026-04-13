@@ -44,8 +44,34 @@ export default function EstateRegistrationPage() {
       return
     }
 
+    if (!estateName.trim() || !address.trim() || !fullName.trim() || !phone.trim()) {
+      setError('All fields are required')
+      setLoading(false)
+      return
+    }
+
     try {
-      // ✅ 1. SIGN UP USER (ADMIN)
+      // Step 1: Check if estate name already exists
+      const { data: existingEstate, error: checkError } = await supabase
+        .from('estates')
+        .select('id')
+        .eq('name', estateName.trim())
+        .maybeSingle()
+
+      if (checkError) {
+        console.error('Estate check error:', checkError)
+        setError('Failed to verify estate name. Please try again.')
+        setLoading(false)
+        return
+      }
+
+      if (existingEstate) {
+        setError('An estate with this name already exists. Please choose a different name.')
+        setLoading(false)
+        return
+      }
+
+      // Step 2: Create auth user
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -71,13 +97,13 @@ export default function EstateRegistrationPage() {
 
       const userId = authData.user.id
 
-      // ✅ 2. CREATE ESTATE
+      // Step 3: Create estate record
       const { data: estateData, error: estateError } = await supabase
         .from('estates')
         .insert({
-          name: estateName,
-          address: address,
-          phone: phone,
+          name: estateName.trim(),
+          address: address.trim(),
+          phone: phone.trim(),
           admin_id: userId,
         })
         .select()
@@ -85,41 +111,45 @@ export default function EstateRegistrationPage() {
 
       if (estateError || !estateData) {
         console.error('Estate creation error:', estateError)
-        setError('Failed to create estate. Please try again.')
+        // Auth user was created but estate failed — show clear error
+        setError(`Failed to create estate: ${estateError?.message || 'Unknown error'}. Your account was created but estate setup failed. Please contact support.`)
         setLoading(false)
         return
       }
 
-      // ✅ 3. CREATE / UPDATE PROFILE (SAFE UPSERT)
+      // Step 4: Create admin profile (upsert to prevent duplicates)
       const { error: profileError } = await supabase
         .from('profiles')
-        .upsert({
-          id: userId,
-          email: email,
-          full_name: fullName,
-          phone: phone,
-          role: 'admin',
-          estate_id: estateData.id,
-          created_at: new Date().toISOString(),
-        })
+        .upsert(
+          {
+            id: userId,
+            email: email,
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            role: 'admin',
+            estate_id: estateData.id,
+            created_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        )
 
       if (profileError) {
         console.error('Profile creation error:', profileError)
-        setError('Failed to create admin profile')
+        setError(`Failed to create admin profile: ${profileError.message}. Please contact support.`)
         setLoading(false)
         return
       }
 
-      // ✅ 4. FORCE CORRECT REDIRECT (NO SESSION DEPENDENCY)
-      setSuccess('Estate created successfully! Redirecting...')
+      // Step 5: All records created — redirect
+      setSuccess('Estate created successfully! Redirecting to dashboard...')
 
       setTimeout(() => {
         router.push('/admin/dashboard')
       }, 1500)
 
     } catch (err) {
-      console.error(err)
-      setError('An unexpected error occurred')
+      console.error('Registration error:', err)
+      setError('An unexpected error occurred. Please try again.')
     }
 
     setLoading(false)

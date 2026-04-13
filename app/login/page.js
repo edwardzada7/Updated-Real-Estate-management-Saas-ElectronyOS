@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -18,9 +18,22 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   const router = useRouter()
+  const searchParams = useSearchParams()
   const supabase = createClient()
 
-  // Fetch profile
+  // Check for error params from middleware redirects
+  useEffect(() => {
+    const errorParam = searchParams.get('error')
+    if (errorParam === 'no-profile') {
+      setError('No profile found for this account. Please contact your estate administrator.')
+    } else if (errorParam === 'invalid-role') {
+      setError('Your account has an invalid role. Please contact your estate administrator.')
+    } else if (errorParam === 'auth-code-error') {
+      setError('Authentication failed. Please try again.')
+    }
+  }, [searchParams])
+
+  // Fetch profile — returns profile or null, no auto-creation
   const getUserProfile = async (userId) => {
     const { data, error } = await supabase
       .from('profiles')
@@ -58,24 +71,38 @@ export default function LoginPage() {
         const profile = await getUserProfile(data.user.id)
 
         if (!profile) {
-          setError('Account setup incomplete. Please contact admin.')
+          // Sign out — don't leave a dangling session for a user without a profile
+          await supabase.auth.signOut()
+          setError('No profile found for this account. Please contact your estate administrator.')
           setLoading(false)
           return
         }
 
-        const role = profile.role
+        if (!profile.role) {
+          await supabase.auth.signOut()
+          setError('Your account role is not configured. Please contact your estate administrator.')
+          setLoading(false)
+          return
+        }
 
-        if (role === 'admin') {
-          router.push('/admin/dashboard')
-        } else if (role === 'security') {
-          router.push('/security/scan')
-        } else {
-          router.push('/resident/dashboard')
+        switch (profile.role) {
+          case 'admin':
+            router.push('/admin/dashboard')
+            break
+          case 'security':
+            router.push('/security/scan')
+            break
+          case 'resident':
+            router.push('/resident/dashboard')
+            break
+          default:
+            await supabase.auth.signOut()
+            setError(`Unknown role "${profile.role}". Please contact your estate administrator.`)
         }
       }
     } catch (err) {
-      console.error(err)
-      setError('An unexpected error occurred')
+      console.error('Login error:', err)
+      setError('An unexpected error occurred. Please try again.')
     } finally {
       setLoading(false)
     }

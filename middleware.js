@@ -37,6 +37,13 @@ export async function middleware(request) {
   const protectedRoutes = ['/resident', '/admin', '/security']
   const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route))
 
+  // Block access to resident self-registration
+  if (pathname.startsWith('/register/resident')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/register'
+    return NextResponse.redirect(url)
+  }
+
   // If not logged in and trying to access protected route, redirect to login
   if (!user && isProtectedRoute) {
     const url = request.nextUrl.clone()
@@ -44,41 +51,63 @@ export async function middleware(request) {
     return NextResponse.redirect(url)
   }
 
-  // If logged in and on login/register page, redirect based on role
-  if (user && (pathname === '/login' || pathname === '/register' || pathname === '/')) {
-    // Get user role from profiles table
-    const { data: profile } = await supabase
+  // If logged in and on login/register page or root, redirect based on role
+  if (user && (pathname === '/login' || pathname.startsWith('/register') || pathname === '/')) {
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', user.id)
       .single()
 
-    const role = profile?.role || 'resident'
-    const url = request.nextUrl.clone()
+    // If no profile exists, sign out and show error — do NOT fallback to any role
+    if (profileError || !profile || !profile.role) {
+      await supabase.auth.signOut()
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.searchParams.set('error', 'no-profile')
+      return NextResponse.redirect(url)
+    }
 
-    switch (role) {
+    const url = request.nextUrl.clone()
+    switch (profile.role) {
       case 'admin':
         url.pathname = '/admin/dashboard'
         break
       case 'security':
         url.pathname = '/security/scan'
         break
-      default:
+      case 'resident':
         url.pathname = '/resident/dashboard'
+        break
+      default:
+        // Unknown role — sign out, show error
+        await supabase.auth.signOut()
+        url.pathname = '/login'
+        url.searchParams.set('error', 'invalid-role')
+        return NextResponse.redirect(url)
     }
 
     return NextResponse.redirect(url)
   }
 
-  // Role-based access control
+  // Role-based access control for protected routes
   if (user && isProtectedRoute) {
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', user.id)
       .single()
 
-    const role = profile?.role || 'resident'
+    // No profile found — sign out and redirect to login with error
+    if (profileError || !profile || !profile.role) {
+      await supabase.auth.signOut()
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.searchParams.set('error', 'no-profile')
+      return NextResponse.redirect(url)
+    }
+
+    const role = profile.role
 
     // Check if user has access to the route
     if (pathname.startsWith('/admin') && role !== 'admin') {
