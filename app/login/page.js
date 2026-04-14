@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { LogIn, AlertCircle } from 'lucide-react'
+import Logo from '@/components/logo'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -109,19 +110,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">
-            Welcome Back
-          </CardTitle>
-          <CardDescription className="text-center">
-            Enter your credentials to access your dashboard
-          </CardDescription>
-        </CardHeader>
+    <div className="min-h-screen flex items-center justify-center auth-bg p-4 relative overflow-hidden">
+      {/* Animated background orbs */}
+      <div className="absolute top-1/4 -left-20 w-72 h-72 bg-indigo-600/20 rounded-full blur-3xl animate-pulse-glow" />
+      <div className="absolute bottom-1/4 -right-20 w-72 h-72 bg-cyan-400/15 rounded-full blur-3xl animate-pulse-glow" style={{ animationDelay: '1.5s' }} />
 
-        <form onSubmit={handleLogin}>
-          <CardContent className="space-y-4">
+      <div className="w-full max-w-md relative z-10 animate-slide-up">
+        {/* Logo */}
+        <div className="flex justify-center mb-8">
+          <Logo size="lg" />
+        </div>
+
+        <div className="glass-card p-8">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-900">Welcome Back</h2>
+            <p className="text-gray-500 mt-1">Sign in to your dashboard</p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-5">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -130,45 +136,56 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label>Email</Label>
+              <Label className="text-gray-700">Email</Label>
               <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                placeholder="you@example.com"
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Password</Label>
+              <Label className="text-gray-700">Password</Label>
               <Input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                placeholder="Enter your password"
               />
             </div>
-          </CardContent>
 
-          <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Signing in...' : (
-                <>
-                  <LogIn className="h-4 w-4 mr-2" />
+            <Button
+              type="submit"
+              className="w-full h-11 rounded-xl btn-gradient text-base"
+              disabled={loading}
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                  Signing in...
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <LogIn className="h-4 w-4" />
                   Sign In
-                </>
+                </span>
               )}
             </Button>
+          </form>
 
-            <p className="text-sm text-center text-muted-foreground">
-              Don't have an account?{' '}
-              <Link href="/register" className="text-primary hover:underline">
-                Register here
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
+          <p className="text-sm text-center text-gray-500 mt-6">
+            Don't have an account?{' '}
+            <Link href="/register" className="text-indigo-600 hover:text-indigo-700 font-medium hover:underline">
+              Request Access
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

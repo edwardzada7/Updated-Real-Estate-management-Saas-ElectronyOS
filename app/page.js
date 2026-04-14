@@ -42,10 +42,13 @@ export default function Home() {
   }, [router, supabase])
 
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-        <p className="mt-4 text-muted-foreground">Loading...</p>
+    <div className="min-h-screen flex items-center justify-center auth-bg">
+      <div className="text-center animate-slide-up">
+        <div className="relative mx-auto mb-4">
+          <div className="absolute inset-0 bg-cyan-400/30 blur-xl rounded-full" />
+          <div className="relative animate-spin rounded-full h-12 w-12 border-2 border-cyan-400 border-t-transparent mx-auto" />
+        </div>
+        <p className="text-gray-400 font-medium">Loading ElectronyOS...</p>
       </div>
     </div>
   )

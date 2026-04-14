@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Building2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
+import { CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
+import Logo from '@/components/logo'
 
 export default function RequestAccessPage() {
   const [estateName, setEstateName] = useState('')
@@ -52,45 +52,52 @@ export default function RequestAccessPage() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-        <Card className="w-full max-w-md shadow-lg border-0">
-          <CardContent className="pt-10 pb-10 text-center space-y-4">
-            <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center auth-bg p-4 relative overflow-hidden">
+        <div className="absolute top-1/4 -left-20 w-72 h-72 bg-indigo-600/20 rounded-full blur-3xl animate-pulse-glow" />
+        <div className="absolute bottom-1/4 -right-20 w-72 h-72 bg-cyan-400/15 rounded-full blur-3xl animate-pulse-glow" style={{ animationDelay: '1.5s' }} />
+
+        <div className="w-full max-w-md relative z-10 animate-slide-up">
+          <div className="glass-card p-8 text-center">
+            <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
               <CheckCircle2 className="h-8 w-8 text-green-600" />
             </div>
-            <h2 className="text-2xl font-bold">Request Submitted</h2>
-            <p className="text-muted-foreground leading-relaxed">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Request Submitted</h2>
+            <p className="text-gray-500 leading-relaxed">
               Your request has been submitted. We will contact you shortly.
             </p>
-            <div className="pt-4">
+            <div className="mt-6">
               <Link href="/login">
-                <Button variant="outline" className="w-full">
+                <Button variant="outline" className="w-full rounded-xl h-11">
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back to Sign In
                 </Button>
               </Link>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-md shadow-lg border-0">
-        <CardHeader className="text-center pb-2">
-          <div className="mx-auto w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mb-3">
-            <Building2 className="h-7 w-7 text-primary" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Request Access</CardTitle>
-          <CardDescription className="text-base">
-            Submit your estate details and we'll get back to you
-          </CardDescription>
-        </CardHeader>
+    <div className="min-h-screen flex items-center justify-center auth-bg p-4 relative overflow-hidden">
+      {/* Animated background orbs */}
+      <div className="absolute top-1/4 -left-20 w-72 h-72 bg-indigo-600/20 rounded-full blur-3xl animate-pulse-glow" />
+      <div className="absolute bottom-1/4 -right-20 w-72 h-72 bg-cyan-400/15 rounded-full blur-3xl animate-pulse-glow" style={{ animationDelay: '1.5s' }} />
 
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-5 pt-2">
+      <div className="w-full max-w-md relative z-10 animate-slide-up">
+        {/* Logo */}
+        <div className="flex justify-center mb-8">
+          <Logo size="lg" />
+        </div>
+
+        <div className="glass-card p-8">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-900">Request Access</h2>
+            <p className="text-gray-500 mt-1">Submit your estate details to get started</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -99,58 +106,60 @@ export default function RequestAccessPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="estateName">Estate Name</Label>
+              <Label className="text-gray-700">Estate Name</Label>
               <Input
-                id="estateName"
                 placeholder="e.g. Lekki Gardens Estate"
                 value={estateName}
                 onChange={(e) => setEstateName(e.target.value)}
                 required
                 disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label className="text-gray-700">Email</Label>
               <Input
-                id="email"
                 type="email"
                 placeholder="admin@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone</Label>
+              <Label className="text-gray-700">Phone</Label>
               <Input
-                id="phone"
                 type="tel"
                 placeholder="+234 800 000 0000"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
                 disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
-            <Button type="submit" className="w-full h-11 text-base" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full h-11 rounded-xl btn-gradient text-base"
+              disabled={loading}
+            >
               {loading ? 'Submitting...' : 'Submit Request'}
             </Button>
-          </CardContent>
-        </form>
+          </form>
 
-        <div className="pb-6 text-center">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-center text-gray-500 mt-6">
             Already have an account?{' '}
-            <Link href="/login" className="text-primary hover:underline font-medium">
+            <Link href="/login" className="text-indigo-600 hover:text-indigo-700 font-medium hover:underline">
               Sign in
             </Link>
           </p>
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

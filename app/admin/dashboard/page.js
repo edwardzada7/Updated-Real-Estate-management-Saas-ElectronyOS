@@ -447,21 +447,8 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="bg-background border-b">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Shield className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">Admin Dashboard</h1>
-          </div>
-          <Button variant="outline" onClick={handleLogout}>
-            <LogOut className="h-4 w-4 mr-2" />
-            Logout
-          </Button>
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
+    <div className="min-h-screen">
+      <main className="p-6">
         {/* Estate Assignment Warning */}
         {profile && !profile.estate_id && (
           <Alert className="mb-6 border-yellow-500 bg-yellow-50">
@@ -484,7 +471,7 @@ export default function AdminDashboard() {
 
         {/* Stats Cards */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Users</CardTitle>
             </CardHeader>
@@ -492,7 +479,7 @@ export default function AdminDashboard() {
               <div className="text-3xl font-bold">{stats.totalUsers}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Residents</CardTitle>
             </CardHeader>
@@ -500,7 +487,7 @@ export default function AdminDashboard() {
               <div className="text-3xl font-bold">{stats.residents}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Security Staff</CardTitle>
             </CardHeader>
@@ -508,7 +495,7 @@ export default function AdminDashboard() {
               <div className="text-3xl font-bold">{stats.security}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Unassigned Users</CardTitle>
             </CardHeader>
@@ -520,7 +507,7 @@ export default function AdminDashboard() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* User Management */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -706,7 +693,7 @@ export default function AdminDashboard() {
           </Card>
 
           {/* Estate Info */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Building2 className="h-5 w-5" />
@@ -899,7 +886,7 @@ export default function AdminDashboard() {
         {/* Charge Management Section */}
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           {/* Create Charge */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <DollarSign className="h-5 w-5" />
@@ -996,7 +983,7 @@ export default function AdminDashboard() {
           </Card>
 
           {/* Charges List */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="h-5 w-5" />

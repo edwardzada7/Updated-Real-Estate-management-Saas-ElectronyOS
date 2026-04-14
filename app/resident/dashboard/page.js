@@ -422,35 +422,22 @@ export default function ResidentDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="bg-background border-b">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Home className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">Resident Dashboard</h1>
-          </div>
-          <div className="flex items-center gap-4">
-            {/* Status Badge */}
-            <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-              userStatus === 'active' 
-                ? 'bg-green-100 text-green-800' 
-                : userStatus === 'grace'
-                  ? 'bg-yellow-100 text-yellow-800'
-                  : 'bg-red-100 text-red-800'
-            }`}>
-              {userStatus === 'active' ? 'Active' : userStatus === 'grace' ? 'Grace Period' : 'Restricted'}
-            </span>
-            {/* Notification Bell */}
-            <NotificationBell />
-            <Button variant="outline" onClick={handleLogout}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Logout
-            </Button>
-          </div>
+    <div className="min-h-screen">
+      <main className="p-6">
+        {/* Status Badge */}
+        <div className="flex items-center gap-3 mb-6">
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+            userStatus === 'active' 
+              ? 'bg-green-100 text-green-800' 
+              : userStatus === 'grace'
+                ? 'bg-yellow-100 text-yellow-800'
+                : 'bg-red-100 text-red-800'
+          }`}>
+            {userStatus === 'active' ? 'Active' : userStatus === 'grace' ? 'Grace Period' : 'Restricted'}
+          </span>
+          <NotificationBell />
         </div>
-      </header>
 
-      <main className="container mx-auto px-4 py-8">
         {/* Restricted User Warning - Past Grace Period */}
         {userStatus === 'restricted' && (
           <Alert className="mb-6 border-red-500 bg-red-50">
@@ -555,7 +542,7 @@ export default function ResidentDashboard() {
           </Card>
 
           {/* Profile Card */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <User className="h-5 w-5" />
@@ -588,7 +575,7 @@ export default function ResidentDashboard() {
           <ResidentQRCode profile={profile} supabase={supabase} onTokenGenerated={handleQRGenerated} />
 
           {/* Buy Electricity Card */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Zap className="h-5 w-5" />
@@ -828,7 +815,7 @@ export default function ResidentDashboard() {
               <>
                 <div className="grid gap-6 md:grid-cols-2">
                   {/* Service Charge */}
-                  <Card>
+                  <Card className="rounded-2xl shadow-md card-hover border-0">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <CreditCard className="h-5 w-5" />
@@ -847,7 +834,7 @@ export default function ResidentDashboard() {
                   </Card>
 
                   {/* Electricity Tariff */}
-                  <Card>
+                  <Card className="rounded-2xl shadow-md card-hover border-0">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Zap className="h-5 w-5" />

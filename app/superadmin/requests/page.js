@@ -32,6 +32,7 @@ import {
   AlertCircle,
   Shield,
 } from 'lucide-react'
+import DashboardLayout from '@/components/dashboard-layout'
 
 export default function SuperadminRequestsPage() {
   const [requests, setRequests] = useState([])
@@ -177,43 +178,31 @@ export default function SuperadminRequestsPage() {
   const approvedCount = requests.filter((r) => (r.status || '').toLowerCase() === 'approved').length
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      {/* Header */}
-      <div className="border-b bg-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
-              <Shield className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold">Super Admin</h1>
-              <p className="text-sm text-muted-foreground">Estate Access Requests</p>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={fetchRequests} disabled={loading}>
+    <DashboardLayout role="superadmin" pageTitle="Estate Access Requests">
+      <div className="max-w-6xl mx-auto">
+        {/* Top actions */}
+        <div className="flex justify-end mb-6">
+          <Button variant="outline" size="sm" onClick={fetchRequests} disabled={loading} className="rounded-xl">
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="max-w-6xl mx-auto px-6 py-8">
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-4 mb-8">
-          <Card className="border-0 shadow-sm">
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Total Requests</div>
               <div className="text-3xl font-bold mt-1">{requests.length}</div>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-sm">
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Pending</div>
               <div className="text-3xl font-bold mt-1 text-amber-600">{pendingCount}</div>
             </CardContent>
           </Card>
-          <Card className="border-0 shadow-sm">
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Approved</div>
               <div className="text-3xl font-bold mt-1 text-green-600">
@@ -232,7 +221,7 @@ export default function SuperadminRequestsPage() {
         )}
 
         {/* Table */}
-        <Card className="border-0 shadow-sm">
+        <Card className="rounded-2xl shadow-md border-0">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg">All Requests</CardTitle>
           </CardHeader>
@@ -392,6 +381,6 @@ export default function SuperadminRequestsPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </DashboardLayout>
   )
 }

@@ -321,22 +321,15 @@ export default function SecurityScan() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="bg-background border-b">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">Security Gate</h1>
-            {estate && <span className="text-sm text-muted-foreground">• {estate.name}</span>}
-          </div>
-          <Button variant="outline" onClick={handleLogout}>
-            <LogOut className="h-4 w-4 mr-2" />
-            Logout
-          </Button>
-        </div>
-      </header>
+    <div className="min-h-screen">
+      <main className="p-6">
+        {estate && (
+          <p className="text-muted-foreground mb-4 flex items-center gap-2 text-sm">
+            <ShieldCheck className="h-4 w-4" />
+            {estate.name}
+          </p>
+        )}
 
-      <main className="container mx-auto px-4 py-8">
         {/* Estate Assignment Warning */}
         {profile && !profile.estate_id && (
           <Alert className="mb-6 border-yellow-500 bg-yellow-50">
@@ -371,7 +364,7 @@ export default function SecurityScan() {
             </div>
 
             {/* Scanner Card */}
-            <Card>
+            <Card className="rounded-2xl shadow-md card-hover border-0">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Scan className="h-5 w-5" />
@@ -538,7 +531,7 @@ export default function SecurityScan() {
           </div>
 
           {/* Recent Verifications */}
-          <Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
