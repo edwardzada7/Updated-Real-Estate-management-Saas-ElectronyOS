@@ -9,6 +9,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 import Logo from '@/components/logo'
 
+export const dynamic = 'force-dynamic'
+
 export default function RequestAccessPage() {
   const [estateName, setEstateName] = useState('')
   const [email, setEmail] = useState('')

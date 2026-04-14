@@ -1,5 +1,7 @@
 'use client'
 
+export const dynamic = 'force-dynamic'
+
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -9,10 +11,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ShieldCheck, LogOut, Scan, Clock, CheckCircle, XCircle, AlertTriangle, User, Camera, Keyboard, Home, Building2 } from 'lucide-react'
-import dynamic from 'next/dynamic'
+import nextDynamic from 'next/dynamic'
 
 // Dynamically import QR scanner to avoid SSR issues
-const Scanner = dynamic(() => import('@yudiel/react-qr-scanner').then(mod => mod.Scanner), {
+const Scanner = nextDynamic(() => import('@yudiel/react-qr-scanner').then(mod => mod.Scanner), {
   ssr: false,
   loading: () => (
     <div className="w-full h-64 bg-muted animate-pulse rounded-lg flex items-center justify-center">
