@@ -135,7 +135,8 @@ export default function SuperadminRequestsPage() {
     }
   }
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (rawStatus) => {
+    const status = (rawStatus || '').toLowerCase()
     switch (status) {
       case 'approved':
         return (
@@ -172,7 +173,8 @@ export default function SuperadminRequestsPage() {
     })
   }
 
-  const pendingCount = requests.filter((r) => r.status === 'pending').length
+  const pendingCount = requests.filter((r) => (r.status || '').toLowerCase() === 'pending').length
+  const approvedCount = requests.filter((r) => (r.status || '').toLowerCase() === 'approved').length
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -215,7 +217,7 @@ export default function SuperadminRequestsPage() {
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Approved</div>
               <div className="text-3xl font-bold mt-1 text-green-600">
-                {requests.filter((r) => r.status === 'approved').length}
+                {approvedCount}
               </div>
             </CardContent>
           </Card>
@@ -243,7 +245,8 @@ export default function SuperadminRequestsPage() {
             ) : requests.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                 <Building2 className="h-10 w-10 mb-3 opacity-40" />
-                <p>No requests yet</p>
+                <p className="text-base font-medium">No requests found</p>
+                <p className="text-sm mt-1">Estate access requests will appear here</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -259,43 +262,59 @@ export default function SuperadminRequestsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {requests.map((req) => (
-                      <TableRow key={req.id} className="group">
-                        <TableCell className="font-medium">{req.estate_name}</TableCell>
-                        <TableCell className="text-muted-foreground">{req.email}</TableCell>
-                        <TableCell className="text-muted-foreground">{req.phone}</TableCell>
-                        <TableCell>{getStatusBadge(req.status)}</TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {formatDate(req.created_at)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {req.status === 'pending' ? (
-                            <div className="flex items-center justify-end gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => openCreateDialog(req)}
-                                disabled={actionLoading === req.id}
-                              >
-                                <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                                Create Account
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                onClick={() => handleReject(req.id)}
-                                disabled={actionLoading === req.id}
-                              >
-                                <XCircle className="h-3.5 w-3.5 mr-1.5" />
-                                Reject
-                              </Button>
-                            </div>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {requests.map((req) => {
+                      const status = (req.status || '').toLowerCase()
+                      console.log('Request row:', req)
+                      return (
+                        <TableRow key={req.id}>
+                          <TableCell className="font-medium">{req.estate_name || '—'}</TableCell>
+                          <TableCell className="text-muted-foreground">{req.email || '—'}</TableCell>
+                          <TableCell className="text-muted-foreground">{req.phone || '—'}</TableCell>
+                          <TableCell>{getStatusBadge(req.status)}</TableCell>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {formatDate(req.created_at)}
+                          </TableCell>
+                          <TableCell>
+                            {status === 'pending' ? (
+                              <div className="flex items-center gap-3">
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                                  onClick={() => openCreateDialog(req)}
+                                  disabled={actionLoading === req.id}
+                                >
+                                  <UserPlus className="h-4 w-4 mr-2" />
+                                  Create Account
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => handleReject(req.id)}
+                                  disabled={actionLoading === req.id}
+                                >
+                                  <XCircle className="h-4 w-4 mr-2" />
+                                  Reject
+                                </Button>
+                              </div>
+                            ) : (
+                              <div>
+                                {status === 'approved' ? (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-green-100 text-green-800 border border-green-300 opacity-80">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Approved
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-red-100 text-red-800 border border-red-300 opacity-80">
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    Rejected
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
