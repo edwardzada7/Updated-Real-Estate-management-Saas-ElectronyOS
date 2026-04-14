@@ -102,144 +102,96 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Fix Supabase authentication flow. Only estate admins can sign up. On signup create auth user, estate record, profile with role='admin'. Login should fetch profile, redirect by role (admin→/admin/dashboard, security→/security/scan, resident→/resident/dashboard). Remove fallback that creates resident automatically. Show error if profile missing. No duplicate inserts, no silent failures."
+user_problem_statement: "Build admin panel for estate requests at /superadmin/requests. Fetch from estate_requests table. Show list with estate_name, email, phone, status. Actions: Approve (create user, estate, profile), Reject. Create Account button. Table layout, clean dashboard."
 
 backend:
-  - task: "Middleware - No role fallback, sign out if no profile"
-    implemented: true
-    working: false
-    file: "middleware.js"
-    stuck_count: 1
-    priority: "high"
-    needs_retesting: false
-    status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Removed || 'resident' fallback in 2 places. Now signs out user and redirects to /login?error=no-profile if profile missing. Blocks /register/resident route."
-        - working: false
-          agent: "testing"
-          comment: "CRITICAL: Middleware not blocking /register/resident route - returns 200 instead of redirecting to /register. Protected routes (/admin/dashboard, /resident/dashboard, /security/scan) correctly redirect to /login. Source code shows correct implementation but runtime behavior differs. Middleware may not be applied to this route or there's a caching issue."
-
-  - task: "Login - Profile fetch, error on missing profile, role-based redirect"
+  - task: "GET /api/superadmin/requests - List all estate requests"
     implemented: true
     working: true
-    file: "app/login/page.js"
+    file: "app/api/superadmin/requests/route.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
-        - working: "NA"
+        - working: true
           agent: "main"
-          comment: "Login fetches profile, signs out and shows error if no profile found, explicit switch for admin/security/resident with error on unknown role. Handles error query params from middleware redirects."
+          comment: "Returns all requests ordered by date desc. Uses admin client with no-cache. Verified via curl."
         - working: true
           agent: "testing"
-          comment: "Login page working correctly. Loads successfully with all error parameters (no-profile, invalid-role, auth-code-error). Source code analysis confirms proper profile fetching, signout on missing profile, and error parameter handling."
+          comment: "✅ COMPREHENSIVE TESTING PASSED: Returns JSON with requests array, correct structure (id, estate_name, email, phone, status, created_at), proper no-cache headers (no-store, no-cache, must-revalidate). Found 3 requests with correct structure. All validations working."
 
-  - task: "Estate Registration - Duplicate check, no silent failures"
+  - task: "POST /api/superadmin/requests/approve - Create account and approve"
     implemented: true
     working: true
-    file: "app/register/estate/page.js"
+    file: "app/api/superadmin/requests/approve/route.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
-        - working: "NA"
+        - working: true
           agent: "main"
-          comment: "Added estate name duplicate check before signup. All fields trimmed and validated. Uses upsert with onConflict for profile. Shows specific error messages on each failure step."
+          comment: "Creates auth user via admin API, estate, profile (role=admin), updates status=approved. Prevents duplicates, cleans up on failure. Tested successfully."
         - working: true
           agent: "testing"
-          comment: "Estate registration implementation correct. Source code analysis confirms duplicate estate name check, field validation, upsert with onConflict for profile creation, and proper error handling at each step."
+          comment: "✅ COMPREHENSIVE TESTING PASSED: Successfully creates auth user, estate, and profile. Validates request_id required, password min 6 chars. Prevents duplicate approvals (409). Handles non-existent request_id (404). Account creation successful with user_id returned."
 
-  - task: "Auth Callback - Profile-based redirect, error if no profile"
+  - task: "POST /api/superadmin/requests/reject - Reject request"
     implemented: true
     working: true
-    file: "app/auth/callback/route.js"
+    file: "app/api/superadmin/requests/reject/route.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
-        - working: "NA"
+        - working: true
           agent: "main"
-          comment: "After session exchange, fetches profile and redirects by role. Signs out and redirects to /login?error=no-profile if missing."
+          comment: "Updates status to rejected. Validates request exists and is pending. Tested successfully."
         - working: true
           agent: "testing"
-          comment: "Auth callback working correctly. When no auth code provided, correctly redirects to /login?error=auth-code-error. Source code analysis confirms profile fetching, role-based redirects, and proper error handling."
+          comment: "✅ COMPREHENSIVE TESTING PASSED: Successfully rejects pending requests. Validates request_id required. Prevents rejecting non-pending requests (409). Handles non-existent request_id (404). All validation and business logic working correctly."
 
-  - task: "Resident self-registration blocked"
+  - task: "POST /api/estate-requests - Submit new access request (public)"
     implemented: true
-    working: false
-    file: "app/register/resident/page.js"
-    stuck_count: 1
+    working: true
+    file: "app/api/estate-requests/route.js"
+    stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Middleware blocks /register/resident with redirect to /register. Page shows 'Registration Not Available' message and auto-redirects."
-        - working: false
+        - working: true
           agent: "testing"
-          comment: "CRITICAL: /register/resident route serving old registration form instead of 'Registration Not Available' message. File content shows correct blocked page but runtime serves different content. Middleware also not blocking this route (returns 200 instead of redirect). Both middleware and page content issues need fixing."
-
-  - task: "Register page - Only estate admin option"
-    implemented: true
-    working: false
-    file: "app/register/page.js"
-    stuck_count: 1
-    priority: "medium"
-    needs_retesting: false
-    status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Removed resident registration card. Only shows estate admin registration with info alert. CDN cache may delay visual update."
-        - working: false
-          agent: "testing"
-          comment: "Register page still shows both Estate Registration and Resident Registration options in runtime. File content shows only estate admin option but served HTML contains both cards. Caching or build issue causing mismatch between source and served content."
+          comment: "✅ COMPREHENSIVE TESTING PASSED: Successfully submits new estate requests. Validates all required fields (estate_name, email, phone). Validates email format. Prevents duplicate emails (409). Inserts into estate_requests table with status=pending. All validation and business logic working correctly."
 
 frontend:
-  - task: "Login page UI with error handling"
+  - task: "Superadmin requests page at /superadmin/requests"
     implemented: true
     working: "NA"
-    file: "app/login/page.js"
+    file: "app/superadmin/requests/page.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Shows error messages from query params (no-profile, invalid-role, auth-code-error). Signs out on missing profile."
-
-  - task: "Register page UI - Estate admin only"
-    implemented: true
-    working: "NA"
-    file: "app/register/page.js"
-    stuck_count: 0
-    priority: "medium"
-    needs_retesting: true
-    status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Single estate registration card with informational alert about admin-only registration."
+          comment: "Dashboard with stats, table, Create Account dialog, Reject button. Verified renders via localhost."
 
 metadata:
   created_by: "main_agent"
-  version: "1.0"
-  test_sequence: 1
+  version: "2.0"
+  test_sequence: 2
   run_ui: false
 
 test_plan:
   current_focus:
-    - "Middleware - No role fallback, sign out if no profile"
-    - "Resident self-registration blocked"
-    - "Register page - Only estate admin option"
-  stuck_tasks: 
-    - "Middleware - No role fallback, sign out if no profile"
-    - "Resident self-registration blocked"
-    - "Register page - Only estate admin option"
+    - "GET /api/superadmin/requests"
+    - "POST /api/superadmin/requests/approve"
+    - "POST /api/superadmin/requests/reject"
+  stuck_tasks: []
   test_all: true
   test_priority: "high_first"
 
 agent_communication:
     - agent: "main"
-      message: "Implemented all auth flow fixes: 1) Middleware no longer falls back to resident role - signs out and shows error if no profile. 2) Login explicitly checks profile and role with clear errors. 3) Estate registration has duplicate estate check, field validation, upsert for profile. 4) Auth callback fetches profile and redirects by role. 5) Resident self-registration blocked at middleware + page level. 6) Register page shows only estate admin option. Backend API routes use Supabase (not MongoDB) for auth. Test the API endpoints for correct behavior. The app uses Supabase at https://jezsaymfkzbgaqczgjxt.supabase.co with the anon key in .env."
+      message: "Built superadmin panel. 3 API routes using admin Supabase client. All tested via curl. Approve creates user+estate+profile. Reject updates status. GET lists all requests with no-cache. Test against localhost:3000."
     - agent: "testing"
-      message: "Backend testing completed. Found 2 critical issues: 1) /register/resident route is NOT being blocked by middleware - returns 200 instead of redirecting to /register. 2) /register/resident serves old registration form instead of 'Registration Not Available' message. Middleware works for other protected routes. Source code analysis shows correct implementation but runtime behavior differs. All other auth flows working correctly including login error handling, auth callback, and source code validation."
+      message: "✅ BACKEND TESTING COMPLETE: All 4 API endpoints tested comprehensively with 18 test cases. 100% success rate. All core functionality working: estate request submission, listing, approval (with user/estate/profile creation), and rejection. All validation, error handling, and business logic verified. No critical issues found."

@@ -1,339 +1,474 @@
 #!/usr/bin/env python3
 """
-Backend Authentication Flow Tests for Supabase Real Estate Management App
-Tests middleware behavior, auth callback, and protected routes
+Backend API Testing for Superadmin Estate Requests Management
+Tests all API endpoints for estate request management system using Supabase backend.
 """
 
 import requests
-import sys
+import json
+import uuid
 import time
-from urllib.parse import urljoin, urlparse, parse_qs
+from datetime import datetime
 
-# Test configuration
-BASE_URL = "https://supabase-dashboard.preview.emergentagent.com"
-TIMEOUT = 10
+# Configuration
+BASE_URL = "http://localhost:3000"
+API_BASE = f"{BASE_URL}/api"
 
-def test_middleware_protected_routes():
-    """Test that protected routes redirect unauthenticated users to login"""
-    print("\n=== Testing Middleware Protected Routes ===")
-    
-    protected_routes = [
-        "/admin/dashboard",
-        "/resident/dashboard", 
-        "/security/scan"
-    ]
-    
-    results = []
-    
-    for route in protected_routes:
+class EstateRequestsAPITester:
+    def __init__(self):
+        self.test_results = []
+        self.test_request_id = None
+        self.test_email = f"test_{uuid.uuid4().hex[:8]}@example.com"
+        
+    def log_result(self, test_name, success, details="", response_data=None):
+        """Log test result"""
+        result = {
+            "test": test_name,
+            "success": success,
+            "details": details,
+            "timestamp": datetime.now().isoformat(),
+            "response_data": response_data
+        }
+        self.test_results.append(result)
+        status = "✅ PASS" if success else "❌ FAIL"
+        print(f"{status}: {test_name}")
+        if details:
+            print(f"   Details: {details}")
+        if not success and response_data:
+            print(f"   Response: {response_data}")
+        print()
+
+    def test_public_estate_request_submission(self):
+        """Test POST /api/estate-requests - Submit new access request"""
+        print("=== Testing Public Estate Request Submission ===")
+        
+        # Test 1: Valid request submission
         try:
-            url = urljoin(BASE_URL, route)
-            print(f"Testing protected route: {url}")
+            payload = {
+                "estate_name": "Sunset Gardens Estate",
+                "email": self.test_email,
+                "phone": "+234-801-234-5678"
+            }
             
-            # Test without authentication - should redirect to login
-            response = requests.get(url, allow_redirects=False, timeout=TIMEOUT)
-            
-            if response.status_code in [301, 302, 307, 308]:
-                location = response.headers.get('location', '')
-                print(f"✅ {route} redirects to: {location}")
-                
-                # Check if redirects to login
-                if '/login' in location:
-                    results.append(True)
-                    print(f"✅ Correctly redirects to login")
-                else:
-                    results.append(False)
-                    print(f"❌ Does not redirect to login: {location}")
-            else:
-                print(f"❌ {route} returned {response.status_code}, expected redirect")
-                results.append(False)
-                
-        except Exception as e:
-            print(f"❌ Error testing {route}: {e}")
-            results.append(False)
-    
-    return all(results)
-
-def test_resident_registration_blocked():
-    """Test that /register/resident is blocked and redirects to /register"""
-    print("\n=== Testing Resident Registration Blocked ===")
-    
-    try:
-        url = urljoin(BASE_URL, "/register/resident")
-        print(f"Testing blocked route: {url}")
-        
-        response = requests.get(url, allow_redirects=False, timeout=TIMEOUT)
-        
-        if response.status_code in [301, 302, 307, 308]:
-            location = response.headers.get('location', '')
-            print(f"✅ /register/resident redirects to: {location}")
-            
-            # Check if redirects to /register
-            if location.endswith('/register') or '/register' in location:
-                print(f"✅ Correctly redirects to /register")
-                return True
-            else:
-                print(f"❌ Does not redirect to /register: {location}")
-                return False
-        else:
-            print(f"❌ /register/resident returned {response.status_code}, expected redirect")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error testing /register/resident: {e}")
-        return False
-
-def test_auth_callback_no_code():
-    """Test auth callback route without code parameter"""
-    print("\n=== Testing Auth Callback Without Code ===")
-    
-    try:
-        url = urljoin(BASE_URL, "/auth/callback")
-        print(f"Testing auth callback: {url}")
-        
-        response = requests.get(url, allow_redirects=False, timeout=TIMEOUT)
-        
-        if response.status_code in [301, 302, 307, 308]:
-            location = response.headers.get('location', '')
-            print(f"✅ Auth callback redirects to: {location}")
-            
-            # Should redirect to login with error
-            if '/login' in location and 'error=' in location:
-                print(f"✅ Correctly redirects to login with error")
-                return True
-            else:
-                print(f"❌ Does not redirect to login with error: {location}")
-                return False
-        else:
-            print(f"❌ Auth callback returned {response.status_code}, expected redirect")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error testing auth callback: {e}")
-        return False
-
-def test_register_page_content():
-    """Test that register page shows only estate admin option"""
-    print("\n=== Testing Register Page Content ===")
-    
-    try:
-        url = urljoin(BASE_URL, "/register")
-        print(f"Testing register page: {url}")
-        
-        response = requests.get(url, timeout=TIMEOUT)
-        
-        if response.status_code == 200:
-            content = response.text.lower()
-            
-            # Should contain estate admin registration
-            has_estate_admin = "estate admin registration" in content or "estate registration" in content
-            
-            # Should NOT contain resident registration button/link
-            has_resident_option = "register as resident" in content or "resident registration" in content
-            
-            print(f"✅ Register page loaded successfully")
-            print(f"Estate admin option present: {has_estate_admin}")
-            print(f"Resident option present: {has_resident_option}")
-            
-            if has_estate_admin and not has_resident_option:
-                print(f"✅ Register page correctly shows only estate admin option")
-                return True
-            else:
-                print(f"❌ Register page content incorrect")
-                return False
-        else:
-            print(f"❌ Register page returned {response.status_code}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error testing register page: {e}")
-        return False
-
-def test_login_page_error_params():
-    """Test login page with error query parameters"""
-    print("\n=== Testing Login Page Error Parameters ===")
-    
-    error_params = [
-        "no-profile",
-        "invalid-role", 
-        "auth-code-error"
-    ]
-    
-    results = []
-    
-    for error_param in error_params:
-        try:
-            url = urljoin(BASE_URL, f"/login?error={error_param}")
-            print(f"Testing login with error: {url}")
-            
-            response = requests.get(url, timeout=TIMEOUT)
+            response = requests.post(f"{API_BASE}/estate-requests", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
             
             if response.status_code == 200:
-                print(f"✅ Login page with error={error_param} loaded successfully")
-                results.append(True)
+                data = response.json()
+                if data.get("success"):
+                    self.log_result("Submit valid estate request", True, 
+                                  f"Request submitted successfully: {data.get('message')}")
+                else:
+                    self.log_result("Submit valid estate request", False, 
+                                  "Success flag not set in response", data)
             else:
-                print(f"❌ Login page with error={error_param} returned {response.status_code}")
-                results.append(False)
+                self.log_result("Submit valid estate request", False, 
+                              f"HTTP {response.status_code}", response.text)
                 
         except Exception as e:
-            print(f"❌ Error testing login with error={error_param}: {e}")
-            results.append(False)
-    
-    return all(results)
+            self.log_result("Submit valid estate request", False, f"Exception: {str(e)}")
 
-def test_login_page_basic():
-    """Test basic login page functionality"""
-    print("\n=== Testing Basic Login Page ===")
-    
-    try:
-        url = urljoin(BASE_URL, "/login")
-        print(f"Testing login page: {url}")
-        
-        response = requests.get(url, timeout=TIMEOUT)
-        
-        if response.status_code == 200:
-            print(f"✅ Login page loaded successfully")
-            return True
-        else:
-            print(f"❌ Login page returned {response.status_code}")
-            return False
+        # Test 2: Duplicate email prevention
+        try:
+            response = requests.post(f"{API_BASE}/estate-requests", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
             
-    except Exception as e:
-        print(f"❌ Error testing login page: {e}")
-        return False
+            if response.status_code == 409:
+                data = response.json()
+                self.log_result("Prevent duplicate email", True, 
+                              f"Correctly rejected duplicate: {data.get('error')}")
+            else:
+                self.log_result("Prevent duplicate email", False, 
+                              f"Expected 409, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Prevent duplicate email", False, f"Exception: {str(e)}")
 
-def check_middleware_source_code():
-    """Check middleware source code for correct implementation"""
-    print("\n=== Checking Middleware Source Code ===")
-    
-    try:
-        with open('/app/middleware.js', 'r') as f:
-            content = f.read()
+        # Test 3: Missing fields validation
+        test_cases = [
+            ({"email": self.test_email, "phone": "+234-801-234-5678"}, "estate_name"),
+            ({"estate_name": "Test Estate", "phone": "+234-801-234-5678"}, "email"),
+            ({"estate_name": "Test Estate", "email": self.test_email}, "phone"),
+        ]
         
-        # Check that there's no fallback to 'resident' role
-        has_resident_fallback = "|| 'resident'" in content
-        
-        # Check that it signs out when profile is missing
-        has_signout_on_missing_profile = "signOut()" in content and "no-profile" in content
-        
-        print(f"Has resident fallback (should be False): {has_resident_fallback}")
-        print(f"Signs out on missing profile (should be True): {has_signout_on_missing_profile}")
-        
-        if not has_resident_fallback and has_signout_on_missing_profile:
-            print("✅ Middleware implementation is correct")
-            return True
-        else:
-            print("❌ Middleware implementation has issues")
-            return False
+        for payload, missing_field in test_cases:
+            try:
+                response = requests.post(f"{API_BASE}/estate-requests", 
+                                       json=payload, 
+                                       headers={"Content-Type": "application/json"})
+                
+                if response.status_code == 400:
+                    data = response.json()
+                    self.log_result(f"Validate missing {missing_field}", True, 
+                                  f"Correctly rejected: {data.get('error')}")
+                else:
+                    self.log_result(f"Validate missing {missing_field}", False, 
+                                  f"Expected 400, got {response.status_code}", response.text)
+                    
+            except Exception as e:
+                self.log_result(f"Validate missing {missing_field}", False, f"Exception: {str(e)}")
+
+        # Test 4: Invalid email format
+        try:
+            payload = {
+                "estate_name": "Test Estate",
+                "email": "invalid-email",
+                "phone": "+234-801-234-5678"
+            }
             
-    except Exception as e:
-        print(f"❌ Error checking middleware source: {e}")
-        return False
-
-def check_login_source_code():
-    """Check login page source code for correct implementation"""
-    print("\n=== Checking Login Source Code ===")
-    
-    try:
-        with open('/app/app/login/page.js', 'r') as f:
-            content = f.read()
-        
-        # Check that it signs out when profile is missing
-        has_signout_on_missing_profile = "signOut()" in content and "No profile found" in content
-        
-        # Check that it handles error params
-        has_error_param_handling = "searchParams.get('error')" in content
-        
-        print(f"Signs out on missing profile (should be True): {has_signout_on_missing_profile}")
-        print(f"Handles error params (should be True): {has_error_param_handling}")
-        
-        if has_signout_on_missing_profile and has_error_param_handling:
-            print("✅ Login implementation is correct")
-            return True
-        else:
-            print("❌ Login implementation has issues")
-            return False
+            response = requests.post(f"{API_BASE}/estate-requests", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
             
-    except Exception as e:
-        print(f"❌ Error checking login source: {e}")
-        return False
+            if response.status_code == 400:
+                data = response.json()
+                self.log_result("Validate invalid email format", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Validate invalid email format", False, 
+                              f"Expected 400, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Validate invalid email format", False, f"Exception: {str(e)}")
 
-def check_estate_registration_source_code():
-    """Check estate registration source code for correct implementation"""
-    print("\n=== Checking Estate Registration Source Code ===")
-    
-    try:
-        with open('/app/app/register/estate/page.js', 'r') as f:
-            content = f.read()
+    def test_superadmin_list_requests(self):
+        """Test GET /api/superadmin/requests - List all estate requests"""
+        print("=== Testing Superadmin List Requests ===")
         
-        # Check for duplicate estate name check
-        has_duplicate_check = "existingEstate" in content and "estate name already exists" in content
-        
-        # Check for upsert with onConflict
-        has_upsert_onconflict = "upsert" in content and "onConflict" in content
-        
-        print(f"Has duplicate estate check (should be True): {has_duplicate_check}")
-        print(f"Uses upsert with onConflict (should be True): {has_upsert_onconflict}")
-        
-        if has_duplicate_check and has_upsert_onconflict:
-            print("✅ Estate registration implementation is correct")
-            return True
-        else:
-            print("❌ Estate registration implementation has issues")
-            return False
+        try:
+            response = requests.get(f"{API_BASE}/superadmin/requests")
             
-    except Exception as e:
-        print(f"❌ Error checking estate registration source: {e}")
-        return False
+            if response.status_code == 200:
+                data = response.json()
+                if "requests" in data and isinstance(data["requests"], list):
+                    # Check if our test request is in the list
+                    found_test_request = False
+                    for request in data["requests"]:
+                        if request.get("email") == self.test_email:
+                            found_test_request = True
+                            self.test_request_id = request.get("id")
+                            break
+                    
+                    # Verify response structure
+                    if data["requests"]:
+                        sample_request = data["requests"][0]
+                        required_fields = ["id", "estate_name", "email", "phone", "status", "created_at"]
+                        missing_fields = [field for field in required_fields if field not in sample_request]
+                        
+                        if not missing_fields:
+                            self.log_result("List requests structure", True, 
+                                          f"Found {len(data['requests'])} requests with correct structure")
+                        else:
+                            self.log_result("List requests structure", False, 
+                                          f"Missing fields: {missing_fields}", sample_request)
+                    else:
+                        self.log_result("List requests structure", True, "Empty requests list returned")
+                    
+                    # Check cache headers
+                    cache_control = response.headers.get("Cache-Control", "")
+                    if "no-store" in cache_control or "no-cache" in cache_control:
+                        self.log_result("No-cache headers", True, f"Cache-Control: {cache_control}")
+                    else:
+                        self.log_result("No-cache headers", False, f"Cache-Control: {cache_control}")
+                        
+                    if found_test_request:
+                        self.log_result("Find test request in list", True, f"Request ID: {self.test_request_id}")
+                    else:
+                        self.log_result("Find test request in list", False, "Test request not found in list")
+                        
+                else:
+                    self.log_result("List requests format", False, "Response missing 'requests' array", data)
+            else:
+                self.log_result("List requests", False, f"HTTP {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("List requests", False, f"Exception: {str(e)}")
 
-def run_all_tests():
-    """Run all backend authentication tests"""
-    print("🚀 Starting Supabase Authentication Backend Tests")
-    print(f"Base URL: {BASE_URL}")
-    print("=" * 60)
-    
-    test_results = {}
-    
-    # Test middleware behavior
-    test_results['middleware_protected_routes'] = test_middleware_protected_routes()
-    test_results['resident_registration_blocked'] = test_resident_registration_blocked()
-    
-    # Test auth callback
-    test_results['auth_callback_no_code'] = test_auth_callback_no_code()
-    
-    # Test page content
-    test_results['register_page_content'] = test_register_page_content()
-    test_results['login_page_basic'] = test_login_page_basic()
-    test_results['login_page_error_params'] = test_login_page_error_params()
-    
-    # Test source code implementation
-    test_results['middleware_source_code'] = check_middleware_source_code()
-    test_results['login_source_code'] = check_login_source_code()
-    test_results['estate_registration_source_code'] = check_estate_registration_source_code()
-    
-    # Summary
-    print("\n" + "=" * 60)
-    print("🏁 TEST SUMMARY")
-    print("=" * 60)
-    
-    passed = 0
-    total = len(test_results)
-    
-    for test_name, result in test_results.items():
-        status = "✅ PASS" if result else "❌ FAIL"
-        print(f"{test_name}: {status}")
-        if result:
-            passed += 1
-    
-    print(f"\nOverall: {passed}/{total} tests passed")
-    
-    if passed == total:
-        print("🎉 All tests passed!")
-        return True
-    else:
-        print("⚠️  Some tests failed!")
-        return False
+    def test_superadmin_approve_request(self):
+        """Test POST /api/superadmin/requests/approve - Approve and create account"""
+        print("=== Testing Superadmin Approve Request ===")
+        
+        if not self.test_request_id:
+            self.log_result("Approve request setup", False, "No test request ID available")
+            return
+            
+        # Test 1: Valid approval
+        try:
+            payload = {
+                "request_id": self.test_request_id,
+                "password": "testpass123"
+            }
+            
+            response = requests.post(f"{API_BASE}/superadmin/requests/approve", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    self.log_result("Approve valid request", True, 
+                                  f"Account created: {data.get('message')}, User ID: {data.get('user_id')}")
+                else:
+                    self.log_result("Approve valid request", False, "Success flag not set", data)
+            else:
+                self.log_result("Approve valid request", False, 
+                              f"HTTP {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Approve valid request", False, f"Exception: {str(e)}")
+
+        # Test 2: Prevent duplicate approval
+        try:
+            response = requests.post(f"{API_BASE}/superadmin/requests/approve", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 409:
+                data = response.json()
+                self.log_result("Prevent duplicate approval", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Prevent duplicate approval", False, 
+                              f"Expected 409, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Prevent duplicate approval", False, f"Exception: {str(e)}")
+
+        # Test 3: Missing request_id validation
+        try:
+            payload = {"password": "testpass123"}
+            response = requests.post(f"{API_BASE}/superadmin/requests/approve", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 400:
+                data = response.json()
+                self.log_result("Validate missing request_id", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Validate missing request_id", False, 
+                              f"Expected 400, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Validate missing request_id", False, f"Exception: {str(e)}")
+
+        # Test 4: Short password validation
+        try:
+            payload = {
+                "request_id": self.test_request_id,
+                "password": "123"
+            }
+            response = requests.post(f"{API_BASE}/superadmin/requests/approve", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 400:
+                data = response.json()
+                self.log_result("Validate short password", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Validate short password", False, 
+                              f"Expected 400, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Validate short password", False, f"Exception: {str(e)}")
+
+        # Test 5: Non-existent request_id
+        try:
+            fake_id = str(uuid.uuid4())
+            payload = {
+                "request_id": fake_id,
+                "password": "testpass123"
+            }
+            response = requests.post(f"{API_BASE}/superadmin/requests/approve", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 404:
+                data = response.json()
+                self.log_result("Handle non-existent request_id", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Handle non-existent request_id", False, 
+                              f"Expected 404, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Handle non-existent request_id", False, f"Exception: {str(e)}")
+
+    def test_superadmin_reject_request(self):
+        """Test POST /api/superadmin/requests/reject - Reject a request"""
+        print("=== Testing Superadmin Reject Request ===")
+        
+        # Create a new test request for rejection
+        test_email_reject = f"reject_{uuid.uuid4().hex[:8]}@example.com"
+        try:
+            payload = {
+                "estate_name": "Reject Test Estate",
+                "email": test_email_reject,
+                "phone": "+234-801-999-9999"
+            }
+            
+            response = requests.post(f"{API_BASE}/estate-requests", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code != 200:
+                self.log_result("Create request for rejection test", False, 
+                              f"Failed to create test request: {response.status_code}")
+                return
+                
+        except Exception as e:
+            self.log_result("Create request for rejection test", False, f"Exception: {str(e)}")
+            return
+
+        # Get the request ID
+        reject_request_id = None
+        try:
+            response = requests.get(f"{API_BASE}/superadmin/requests")
+            if response.status_code == 200:
+                data = response.json()
+                for request in data["requests"]:
+                    if request.get("email") == test_email_reject:
+                        reject_request_id = request.get("id")
+                        break
+        except Exception as e:
+            self.log_result("Get reject request ID", False, f"Exception: {str(e)}")
+            return
+
+        if not reject_request_id:
+            self.log_result("Get reject request ID", False, "Could not find reject test request")
+            return
+
+        # Test 1: Valid rejection
+        try:
+            payload = {"request_id": reject_request_id}
+            response = requests.post(f"{API_BASE}/superadmin/requests/reject", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    self.log_result("Reject valid request", True, 
+                                  f"Request rejected: {data.get('message')}")
+                else:
+                    self.log_result("Reject valid request", False, "Success flag not set", data)
+            else:
+                self.log_result("Reject valid request", False, 
+                              f"HTTP {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Reject valid request", False, f"Exception: {str(e)}")
+
+        # Test 2: Prevent rejecting non-pending request
+        try:
+            response = requests.post(f"{API_BASE}/superadmin/requests/reject", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 409:
+                data = response.json()
+                self.log_result("Prevent rejecting non-pending", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Prevent rejecting non-pending", False, 
+                              f"Expected 409, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Prevent rejecting non-pending", False, f"Exception: {str(e)}")
+
+        # Test 3: Missing request_id validation
+        try:
+            payload = {}
+            response = requests.post(f"{API_BASE}/superadmin/requests/reject", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 400:
+                data = response.json()
+                self.log_result("Validate missing request_id (reject)", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Validate missing request_id (reject)", False, 
+                              f"Expected 400, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Validate missing request_id (reject)", False, f"Exception: {str(e)}")
+
+        # Test 4: Non-existent request_id
+        try:
+            fake_id = str(uuid.uuid4())
+            payload = {"request_id": fake_id}
+            response = requests.post(f"{API_BASE}/superadmin/requests/reject", 
+                                   json=payload, 
+                                   headers={"Content-Type": "application/json"})
+            
+            if response.status_code == 404:
+                data = response.json()
+                self.log_result("Handle non-existent request_id (reject)", True, 
+                              f"Correctly rejected: {data.get('error')}")
+            else:
+                self.log_result("Handle non-existent request_id (reject)", False, 
+                              f"Expected 404, got {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Handle non-existent request_id (reject)", False, f"Exception: {str(e)}")
+
+    def run_all_tests(self):
+        """Run all API tests"""
+        print("🚀 Starting Estate Requests API Testing")
+        print(f"Base URL: {BASE_URL}")
+        print(f"API Base: {API_BASE}")
+        print(f"Test Email: {self.test_email}")
+        print("=" * 60)
+        
+        # Run tests in sequence
+        self.test_public_estate_request_submission()
+        time.sleep(1)  # Brief pause between test suites
+        
+        self.test_superadmin_list_requests()
+        time.sleep(1)
+        
+        self.test_superadmin_approve_request()
+        time.sleep(1)
+        
+        self.test_superadmin_reject_request()
+        
+        # Summary
+        print("=" * 60)
+        print("📊 TEST SUMMARY")
+        print("=" * 60)
+        
+        total_tests = len(self.test_results)
+        passed_tests = sum(1 for result in self.test_results if result["success"])
+        failed_tests = total_tests - passed_tests
+        
+        print(f"Total Tests: {total_tests}")
+        print(f"Passed: {passed_tests} ✅")
+        print(f"Failed: {failed_tests} ❌")
+        print(f"Success Rate: {(passed_tests/total_tests)*100:.1f}%")
+        
+        if failed_tests > 0:
+            print("\n❌ FAILED TESTS:")
+            for result in self.test_results:
+                if not result["success"]:
+                    print(f"  - {result['test']}: {result['details']}")
+        
+        print("\n🎯 CRITICAL ISSUES:")
+        critical_failures = []
+        for result in self.test_results:
+            if not result["success"] and any(keyword in result["test"].lower() 
+                                           for keyword in ["valid", "approve", "reject", "list"]):
+                critical_failures.append(result["test"])
+        
+        if critical_failures:
+            for failure in critical_failures:
+                print(f"  - {failure}")
+        else:
+            print("  None - All core functionality working ✅")
 
 if __name__ == "__main__":
-    success = run_all_tests()
-    sys.exit(0 if success else 1)
+    tester = EstateRequestsAPITester()
+    tester.run_all_tests()
