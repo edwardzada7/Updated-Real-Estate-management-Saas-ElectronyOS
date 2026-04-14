@@ -37,13 +37,6 @@ export async function middleware(request) {
   const protectedRoutes = ['/resident', '/admin', '/security']
   const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route))
 
-  // Block access to resident self-registration
-  if (pathname.startsWith('/register/resident')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/register'
-    return NextResponse.redirect(url)
-  }
-
   // If not logged in and trying to access protected route, redirect to login
   if (!user && isProtectedRoute) {
     const url = request.nextUrl.clone()

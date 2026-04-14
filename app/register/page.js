@@ -1,57 +1,156 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Building2, AlertCircle } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Building2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 
-export default function RegisterPage() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-      <div className="w-full max-w-lg">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold">Estate Admin Registration</h1>
-          <p className="text-muted-foreground mt-2">Register your estate and become its administrator</p>
-        </div>
+export default function RequestAccessPage() {
+  const [estateName, setEstateName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
 
-        <Alert className="mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Only estate administrators can register. Residents and security staff
-            are added by their estate admin after registration.
-          </AlertDescription>
-        </Alert>
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
 
-        <Card className="hover:border-primary transition-colors">
-          <CardHeader className="text-center">
-            <Building2 className="h-12 w-12 mx-auto text-primary mb-2" />
-            <CardTitle>Estate Registration</CardTitle>
-            <CardDescription>
-              Register a new estate and become its administrator
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="text-sm text-muted-foreground space-y-2 mb-4">
-              <li>• Create and manage your estate</li>
-              <li>• Add residents and security staff</li>
-              <li>• Full administrative access</li>
-            </ul>
-            <Link href="/register/estate">
-              <Button className="w-full">
-                Register Estate
-              </Button>
-            </Link>
+    try {
+      const res = await fetch('/api/estate-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estate_name: estateName,
+          email,
+          phone,
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error || 'Something went wrong. Please try again.')
+        setLoading(false)
+        return
+      }
+
+      setSubmitted(true)
+    } catch (err) {
+      console.error('Submit error:', err)
+      setError('Unable to submit request. Please check your connection and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+        <Card className="w-full max-w-md shadow-lg border-0">
+          <CardContent className="pt-10 pb-10 text-center space-y-4">
+            <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+              <CheckCircle2 className="h-8 w-8 text-green-600" />
+            </div>
+            <h2 className="text-2xl font-bold">Request Submitted</h2>
+            <p className="text-muted-foreground leading-relaxed">
+              Your request has been submitted. We will contact you shortly.
+            </p>
+            <div className="pt-4">
+              <Link href="/login">
+                <Button variant="outline" className="w-full">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Sign In
+                </Button>
+              </Link>
+            </div>
           </CardContent>
         </Card>
-
-        <p className="text-sm text-center text-muted-foreground mt-6">
-          Already have an account?{' '}
-          <Link href="/login" className="text-primary hover:underline font-medium">
-            Sign in
-          </Link>
-        </p>
       </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+      <Card className="w-full max-w-md shadow-lg border-0">
+        <CardHeader className="text-center pb-2">
+          <div className="mx-auto w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mb-3">
+            <Building2 className="h-7 w-7 text-primary" />
+          </div>
+          <CardTitle className="text-2xl font-bold">Request Access</CardTitle>
+          <CardDescription className="text-base">
+            Submit your estate details and we'll get back to you
+          </CardDescription>
+        </CardHeader>
+
+        <form onSubmit={handleSubmit}>
+          <CardContent className="space-y-5 pt-2">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="estateName">Estate Name</Label>
+              <Input
+                id="estateName"
+                placeholder="e.g. Lekki Gardens Estate"
+                value={estateName}
+                onChange={(e) => setEstateName(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="admin@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                type="tel"
+                placeholder="+234 800 000 0000"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+
+            <Button type="submit" className="w-full h-11 text-base" disabled={loading}>
+              {loading ? 'Submitting...' : 'Submit Request'}
+            </Button>
+          </CardContent>
+        </form>
+
+        <div className="pb-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            Already have an account?{' '}
+            <Link href="/login" className="text-primary hover:underline font-medium">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </Card>
     </div>
   )
 }
