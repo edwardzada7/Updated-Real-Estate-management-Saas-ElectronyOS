@@ -119,7 +119,7 @@ function LoginForm() {
       <div className="w-full max-w-md relative z-10 animate-slide-up">
         {/* Logo */}
         <div className="flex justify-center mb-8">
-          <Logo size="lg" />
+          <Logo size="lg" showTagline={true} />
         </div>
 
         <div className="glass-card p-8">
@@ -185,6 +185,15 @@ function LoginForm() {
               Request Access
             </Link>
           </p>
+          <div className="flex items-center justify-center gap-3 mt-4 text-xs text-gray-400">
+            <Link href="/terms" className="hover:text-indigo-500 hover:underline transition-colors">
+              Terms of Service
+            </Link>
+            <span>·</span>
+            <Link href="/privacy" className="hover:text-indigo-500 hover:underline transition-colors">
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 export async function POST(request) {
   try {
     const body = await request.json()
-    const { estate_name, email, phone } = body
+    const { estate_name, email, phone, estate_address, representative_name, whatsapp_number } = body
 
     // Validate required fields
     if (!estate_name || !estate_name.trim()) {
@@ -15,6 +15,12 @@ export async function POST(request) {
     }
     if (!phone || !phone.trim()) {
       return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
+    }
+    if (!estate_address || !estate_address.trim()) {
+      return NextResponse.json({ error: 'Estate address is required' }, { status: 400 })
+    }
+    if (!representative_name || !representative_name.trim()) {
+      return NextResponse.json({ error: 'Representative name is required' }, { status: 400 })
     }
 
     // Basic email validation
@@ -54,6 +60,9 @@ export async function POST(request) {
         estate_name: estate_name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim(),
+        estate_address: estate_address.trim(),
+        representative_name: representative_name.trim(),
+        whatsapp_number: whatsapp_number ? whatsapp_number.trim() : null,
         status: 'pending',
         created_at: new Date().toISOString(),
       })

@@ -245,6 +245,7 @@ export default function SuperadminRequestsPage() {
                   <TableHeader>
                     <TableRow className="bg-muted/50">
                       <TableHead className="font-semibold">Estate Name</TableHead>
+                      <TableHead className="font-semibold">Representative</TableHead>
                       <TableHead className="font-semibold">Email</TableHead>
                       <TableHead className="font-semibold">Phone</TableHead>
                       <TableHead className="font-semibold">Status</TableHead>
@@ -255,12 +256,26 @@ export default function SuperadminRequestsPage() {
                   <TableBody>
                     {requests.map((req) => {
                       const status = (req.status || '').toLowerCase()
-                      console.log('Request row:', req)
                       return (
                         <TableRow key={req.id}>
-                          <TableCell className="font-medium">{req.estate_name || '—'}</TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{req.estate_name || '—'}</p>
+                              {req.estate_address && (
+                                <p className="text-xs text-muted-foreground mt-0.5">{req.estate_address}</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{req.representative_name || '—'}</TableCell>
                           <TableCell className="text-muted-foreground">{req.email || '—'}</TableCell>
-                          <TableCell className="text-muted-foreground">{req.phone || '—'}</TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="text-muted-foreground">{req.phone || '—'}</p>
+                              {req.whatsapp_number && (
+                                <p className="text-xs text-green-600 mt-0.5">WA: {req.whatsapp_number}</p>
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell>{getStatusBadge(req.status)}</TableCell>
                           <TableCell className="text-muted-foreground text-sm">
                             {formatDate(req.created_at)}
@@ -331,6 +346,18 @@ export default function SuperadminRequestsPage() {
                   <span className="text-sm text-muted-foreground">Estate</span>
                   <span className="text-sm font-medium">{selectedRequest.estate_name}</span>
                 </div>
+                {selectedRequest.estate_address && (
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Address</span>
+                    <span className="text-sm font-medium text-right max-w-[200px]">{selectedRequest.estate_address}</span>
+                  </div>
+                )}
+                {selectedRequest.representative_name && (
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Representative</span>
+                    <span className="text-sm font-medium">{selectedRequest.representative_name}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Email</span>
                   <span className="text-sm font-medium">{selectedRequest.email}</span>
@@ -339,6 +366,12 @@ export default function SuperadminRequestsPage() {
                   <span className="text-sm text-muted-foreground">Phone</span>
                   <span className="text-sm font-medium">{selectedRequest.phone}</span>
                 </div>
+                {selectedRequest.whatsapp_number && (
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">WhatsApp</span>
+                    <span className="text-sm font-medium">{selectedRequest.whatsapp_number}</span>
+                  </div>
+                )}
               </div>
 
               {dialogError && (

@@ -326,10 +326,16 @@ export default function SecurityScan() {
     <div className="min-h-screen">
       <main className="p-6">
         {estate && (
-          <p className="text-muted-foreground mb-4 flex items-center gap-2 text-sm">
+          <div className="text-muted-foreground mb-4 flex items-center gap-2 text-sm">
             <ShieldCheck className="h-4 w-4" />
-            {estate.name}
-          </p>
+            <span>{estate.name}</span>
+            {estate.address && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="text-xs">{estate.address}</span>
+              </>
+            )}
+          </div>
         )}
 
         {/* Estate Assignment Warning */}

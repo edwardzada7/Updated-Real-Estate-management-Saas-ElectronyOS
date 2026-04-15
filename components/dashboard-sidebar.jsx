@@ -63,7 +63,7 @@ export default function DashboardSidebar({ role = 'admin', userName = '', estate
             </div>
           </div>
         ) : (
-          <Logo size="sm" />
+          <Logo size="sm" showTagline={true} />
         )}
         <button
           onClick={() => setCollapsed(!collapsed)}

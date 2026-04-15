@@ -15,6 +15,9 @@ export default function RequestAccessPage() {
   const [estateName, setEstateName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [estateAddress, setEstateAddress] = useState('')
+  const [representativeName, setRepresentativeName] = useState('')
+  const [whatsappNumber, setWhatsappNumber] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -32,6 +35,9 @@ export default function RequestAccessPage() {
           estate_name: estateName,
           email,
           phone,
+          estate_address: estateAddress,
+          representative_name: representativeName,
+          whatsapp_number: whatsappNumber || null,
         }),
       })
 
@@ -90,7 +96,7 @@ export default function RequestAccessPage() {
       <div className="w-full max-w-md relative z-10 animate-slide-up">
         {/* Logo */}
         <div className="flex justify-center mb-8">
-          <Logo size="lg" />
+          <Logo size="lg" showTagline={true} />
         </div>
 
         <div className="glass-card p-8">
@@ -120,6 +126,30 @@ export default function RequestAccessPage() {
             </div>
 
             <div className="space-y-2">
+              <Label className="text-gray-700">Estate Address</Label>
+              <Input
+                placeholder="e.g. 15 Admiralty Way, Lekki Phase 1, Lagos"
+                value={estateAddress}
+                onChange={(e) => setEstateAddress(e.target.value)}
+                required
+                disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-gray-700">Representative Name</Label>
+              <Input
+                placeholder="Full name of authorized representative"
+                value={representativeName}
+                onChange={(e) => setRepresentativeName(e.target.value)}
+                required
+                disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label className="text-gray-700">Email</Label>
               <Input
                 type="email"
@@ -140,6 +170,18 @@ export default function RequestAccessPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
+                disabled={loading}
+                className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-gray-700">WhatsApp Number <span className="text-xs text-gray-400">(optional)</span></Label>
+              <Input
+                type="tel"
+                placeholder="+234 800 000 0000"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
                 disabled={loading}
                 className="h-11 rounded-xl border-gray-200 bg-white/60 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />

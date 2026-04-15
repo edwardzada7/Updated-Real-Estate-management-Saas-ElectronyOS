@@ -62,7 +62,7 @@ export async function POST(request) {
       .from('estates')
       .insert({
         name: estateRequest.estate_name,
-        address: '',
+        address: estateRequest.estate_address || '',
         phone: estateRequest.phone,
         admin_id: userId
       })

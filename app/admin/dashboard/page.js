@@ -475,6 +475,9 @@ export default function AdminDashboard() {
             <p className="text-muted-foreground flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {estate.name}
+              {estate.address && (
+                <span className="text-sm text-muted-foreground/70">— {estate.address}</span>
+              )}
             </p>
           )}
         </div>

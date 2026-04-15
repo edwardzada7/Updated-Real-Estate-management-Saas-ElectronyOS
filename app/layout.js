@@ -3,6 +3,9 @@ import './globals.css'
 export const metadata = {
   title: 'ElectronyOS',
   description: 'Premium Real Estate Management Platform',
+  icons: {
+    icon: '/icon.svg',
+  },
 }
 
 export default function RootLayout({ children }) {
