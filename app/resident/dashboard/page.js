@@ -557,6 +557,12 @@ export default function ResidentDashboard() {
                 <p><span className="font-medium">Name:</span> {profile?.full_name || 'N/A'}</p>
                 <p><span className="font-medium">Email:</span> {user?.email}</p>
                 <p><span className="font-medium">Role:</span> <span className="capitalize">{profile?.role || 'resident'}</span></p>
+                {profile?.house_number && (
+                  <p><span className="font-medium">House/Unit:</span> {profile.house_number}</p>
+                )}
+                {profile?.street_name && (
+                  <p><span className="font-medium">Street:</span> {profile.street_name}</p>
+                )}
                 <p>
                   <span className="font-medium">Status:</span>{' '}
                   <span className={`capitalize font-medium ${
