@@ -39,11 +39,13 @@ export async function POST(request) {
 
     const supabase = createAdminClient()
 
-    // 1. CREATE AUTH USER
+    // 1. CREATE AUTH USER — email_confirm: true auto-confirms email so user can login immediately
+    console.log(`[AdminUsers] Creating auth user for: ${email}, role: ${role}`)
     const { data: authData, error: authError } =
       await supabase.auth.admin.createUser({
         email,
         password,
+        email_confirm: true,
         user_metadata: {
           full_name,
           role
@@ -51,13 +53,15 @@ export async function POST(request) {
       })
 
     if (authError) {
-      console.error('Auth user creation error:', authError)
+      console.error('[AdminUsers] Auth user creation error:', authError.message)
       return NextResponse.json({ error: authError.message }, { status: 500 })
     }
 
     const userId = authData.user.id
+    console.log(`[AdminUsers] Auth user created successfully. ID: ${userId}`)
 
     // 2. CREATE PROFILE
+    console.log(`[AdminUsers] Creating profile for user: ${userId}`)
     const { error: profileError } = await supabase
       .from('profiles')
       .upsert(
@@ -76,43 +80,59 @@ export async function POST(request) {
       )
 
     if (profileError) {
-      console.error('Profile creation error:', profileError)
+      console.error('[AdminUsers] Profile creation error:', profileError.message)
       await supabase.auth.admin.deleteUser(userId)
-
       return NextResponse.json(
         { error: 'Failed to create profile: ' + profileError.message },
         { status: 500 }
       )
     }
+    console.log(`[AdminUsers] Profile created successfully for user: ${userId}`)
 
-    // 3. GENERATE RESET LINK (NOW INSIDE FUNCTION)
-    const { data: linkData, error: linkError } =
-      await supabase.auth.admin.generateLink({
-        type: 'recovery',
-        email
-      })
+    // 3. GENERATE RECOVERY LINK for password setup
+    console.log(`[AdminUsers] Generating recovery link for: ${email}`)
+    let resetLink = null
+    try {
+      const { data: linkData, error: linkError } =
+        await supabase.auth.admin.generateLink({
+          type: 'recovery',
+          email
+        })
 
-    if (linkError) {
-      console.error('Reset link error:', linkError)
+      if (linkError) {
+        console.error('[AdminUsers] Reset link generation error:', linkError.message)
+      } else {
+        resetLink = linkData?.properties?.action_link
+        console.log(`[AdminUsers] Recovery link generated: ${resetLink ? 'YES' : 'NO'}`)
+      }
+    } catch (linkErr) {
+      console.error('[AdminUsers] Exception generating reset link:', linkErr.message)
     }
 
-    const resetLink = linkData?.properties?.action_link
-
-    // 4. SEND EMAIL
+    // 4. SEND WELCOME EMAIL (fail-safe — never breaks user creation)
+    let emailResult = { success: false, error: 'No reset link available' }
     if (resetLink) {
-      console.log('Sending welcome email...')
-      await sendWelcomeEmail(email, resetLink, full_name)
+      try {
+        emailResult = await sendWelcomeEmail(email, resetLink, full_name)
+        console.log(`[AdminUsers] Email result:`, JSON.stringify(emailResult))
+      } catch (emailErr) {
+        console.error('[AdminUsers] Exception sending email:', emailErr.message)
+        emailResult = { success: false, error: emailErr.message }
+      }
+    } else {
+      console.warn('[AdminUsers] Skipping email — no reset link was generated')
     }
 
-    // 5. RETURN SUCCESS
+    // 5. RETURN SUCCESS — user is created regardless of email outcome
     return NextResponse.json({
       success: true,
       message: `${role === 'resident' ? 'Resident' : 'Security staff'} created successfully`,
-      user_id: userId
+      user_id: userId,
+      email_sent: emailResult.success,
+      email_error: emailResult.success ? null : emailResult.error
     })
   } catch (error) {
-    console.error('Create user error:', error)
-
+    console.error('[AdminUsers] Unhandled error:', error.message || error)
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
