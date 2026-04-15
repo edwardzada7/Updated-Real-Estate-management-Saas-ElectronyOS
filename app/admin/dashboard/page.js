@@ -31,6 +31,8 @@ export default function AdminDashboard() {
   const [newUserPhone, setNewUserPhone] = useState('')
   const [newUserRole, setNewUserRole] = useState('resident')
   const [newUserPassword, setNewUserPassword] = useState('')
+  const [newUserHouseNumber, setNewUserHouseNumber] = useState('')
+  const [newUserStreetName, setNewUserStreetName] = useState('')
   const [addingUser, setAddingUser] = useState(false)
   const [addUserError, setAddUserError] = useState('')
   const [addUserSuccess, setAddUserSuccess] = useState('')
@@ -142,64 +144,70 @@ export default function AdminDashboard() {
     fetchData()
   }, [supabase])
 
-  // Add new user (resident or security)
+  // Add new user (resident or security) via server API route
   const handleAddUser = async (e) => {
     e.preventDefault()
     setAddUserError('')
     setAddUserSuccess('')
+
+    // Client-side validation
+    if (!newUserName.trim()) {
+      setAddUserError('Full name is required')
+      return
+    }
+    if (!newUserEmail.trim()) {
+      setAddUserError('Email is required')
+      return
+    }
+    if (!newUserPassword || newUserPassword.length < 6) {
+      setAddUserError('Password must be at least 6 characters')
+      return
+    }
+    if (newUserRole === 'resident' && !newUserHouseNumber.trim()) {
+      setAddUserError('House/Unit number is required for residents')
+      return
+    }
+
     setAddingUser(true)
 
     try {
-      // Create auth user via signUp (they'll need to confirm email)
-      const { data: authData, error: signUpError } = await supabase.auth.signUp({
-        email: newUserEmail,
-        password: newUserPassword,
-        options: {
-          data: {
-            full_name: newUserName,
-            role: newUserRole,
-          },
-        },
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: newUserEmail.trim(),
+          password: newUserPassword,
+          full_name: newUserName.trim(),
+          phone: newUserPhone.trim() || null,
+          role: newUserRole,
+          estate_id: profile.estate_id,
+          house_number: newUserHouseNumber.trim() || null,
+          street_name: newUserStreetName.trim() || null,
+        }),
       })
 
-      if (signUpError) {
-        setAddUserError(signUpError.message)
+      const data = await response.json()
+
+      if (!response.ok) {
+        setAddUserError(data.error || 'Failed to create user')
         setAddingUser(false)
         return
       }
 
-      if (authData.user) {
-        // Create profile with estate_id
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert({
-            id: authData.user.id,
-            email: newUserEmail,
-            full_name: newUserName,
-            phone: newUserPhone,
-            role: newUserRole,
-            estate_id: profile.estate_id,
-            created_at: new Date().toISOString(),
-          })
+      setAddUserSuccess(data.message || `${newUserRole === 'resident' ? 'Resident' : 'Security staff'} added successfully!`)
+      setNewUserName('')
+      setNewUserEmail('')
+      setNewUserPhone('')
+      setNewUserPassword('')
+      setNewUserRole('resident')
+      setNewUserHouseNumber('')
+      setNewUserStreetName('')
 
-        if (profileError) {
-          setAddUserError('Failed to create user profile')
-          setAddingUser(false)
-          return
-        }
-
-        setAddUserSuccess(`${newUserRole === 'resident' ? 'Resident' : 'Security staff'} added successfully!`)
-        setNewUserName('')
-        setNewUserEmail('')
-        setNewUserPhone('')
-        setNewUserPassword('')
-        setNewUserRole('resident')
-        
-        // Refresh data
-        fetchData()
-      }
+      // Refresh data so the new user appears immediately
+      fetchData()
     } catch (err) {
-      setAddUserError('An unexpected error occurred')
+      console.error('Add user error:', err)
+      setAddUserError('An unexpected error occurred. Please try again.')
     }
     setAddingUser(false)
   }
@@ -625,6 +633,23 @@ export default function AdminDashboard() {
                             />
                           </div>
                           <div className="space-y-2">
+                            <Label>House / Unit Number {newUserRole === 'resident' && <span className="text-red-500">*</span>}</Label>
+                            <Input
+                              value={newUserHouseNumber}
+                              onChange={(e) => setNewUserHouseNumber(e.target.value)}
+                              placeholder="e.g. A12, Unit 5, House 3"
+                              required={newUserRole === 'resident'}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Street Name <span className="text-muted-foreground text-xs">(optional)</span></Label>
+                            <Input
+                              value={newUserStreetName}
+                              onChange={(e) => setNewUserStreetName(e.target.value)}
+                              placeholder="e.g. Palm Avenue"
+                            />
+                          </div>
+                          <div className="space-y-2">
                             <Label>Password</Label>
                             <Input
                               type="password"
@@ -656,6 +681,13 @@ export default function AdminDashboard() {
                       <div>
                         <p className="font-medium">{u.full_name}</p>
                         <p className="text-sm text-muted-foreground">{u.email}</p>
+                        {(u.house_number || u.street_name) && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {u.house_number && <span>Unit {u.house_number}</span>}
+                            {u.house_number && u.street_name && <span>, </span>}
+                            {u.street_name && <span>{u.street_name}</span>}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         {u.id !== profile?.id ? (
