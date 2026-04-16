@@ -20,7 +20,6 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import NotificationBell from '@/components/NotificationBell'
 import ResidentQRCode from '@/components/ResidentQRCode'
 
