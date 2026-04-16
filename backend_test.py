@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 
 # Configuration
-BASE_URL = "http://localhost:3000/api"
+BASE_URL = "https://onboard-complete-1.preview.emergentagent.com/api"
 SANDBOX_EMAIL = "edwardzada7@gmail.com"  # Only email that can receive emails in Resend sandbox
 TEST_EMAIL_DOMAIN = "example.com"
 

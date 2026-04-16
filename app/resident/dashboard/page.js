@@ -11,7 +11,16 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2, Wallet } from 'lucide-react'
+import { Home, LogOut, User, AlertTriangle, DollarSign, CreditCard, Ban, UserPlus, Copy, CheckCircle, Zap, FileText, Building2, Wallet, ShieldCheck } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from '@/components/ui/alert-dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import NotificationBell from '@/components/NotificationBell'
 import ResidentQRCode from '@/components/ResidentQRCode'
 
@@ -34,6 +43,10 @@ export default function ResidentDashboard() {
   const [codeDuration, setCodeDuration] = useState('')
   const [generatingCode, setGeneratingCode] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
+  
+  // Terms acceptance state
+  const [showTermsModal, setShowTermsModal] = useState(false)
+  const [accepting, setAccepting] = useState(false)
   
   // Electricity purchase state
   const [electricityAmount, setElectricityAmount] = useState('')
@@ -215,6 +228,58 @@ export default function ResidentDashboard() {
 
     fetchData()
   }, [supabase])
+
+  // Check if terms modal should be shown after profile and estate are loaded
+  useEffect(() => {
+    if (!profile || !estate) return
+    // Admin users never see the terms modal
+    if (profile.role === 'admin') return
+    // Only show if estate has rules
+    if (!estate.rules) return
+
+    const lastSeen = profile.last_terms_seen ? new Date(profile.last_terms_seen) : null
+    const rulesUpdated = estate.rules_updated_at ? new Date(estate.rules_updated_at) : null
+
+    if (!lastSeen || (rulesUpdated && rulesUpdated > lastSeen)) {
+      console.log('[Terms] Showing terms modal:', { lastSeen, rulesUpdated })
+      setShowTermsModal(true)
+    }
+  }, [profile, estate])
+
+  // Handle accepting terms
+  const handleAcceptTerms = async () => {
+    setAccepting(true)
+    try {
+      const now = new Date().toISOString()
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          terms_accepted: true,
+          terms_accepted_at: now,
+          last_terms_seen: now,
+        })
+        .eq('id', profile.id)
+
+      if (error) {
+        console.error('[Terms] Error accepting terms:', error)
+        alert('Failed to accept terms. Please try again.')
+      } else {
+        console.log('[Terms] Terms accepted successfully')
+        // Update local profile state
+        setProfile(prev => ({
+          ...prev,
+          terms_accepted: true,
+          terms_accepted_at: now,
+          last_terms_seen: now,
+        }))
+        setShowTermsModal(false)
+      }
+    } catch (err) {
+      console.error('[Terms] Unexpected error:', err)
+      alert('An error occurred. Please try again.')
+    }
+    setAccepting(false)
+  }
 
   // Generate random 5-digit code
   const generateCode = () => {
@@ -900,6 +965,47 @@ export default function ResidentDashboard() {
             )}
           </div>
         )}
+
+        {/* Terms Acceptance Modal */}
+        <AlertDialog open={showTermsModal}>
+          <AlertDialogContent className="max-w-lg max-h-[90vh] flex flex-col" onEscapeKeyDown={(e) => e.preventDefault()}>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-xl">
+                <ShieldCheck className="h-6 w-6 text-primary" />
+                Updated Estate Terms
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Please review and accept the estate rules and terms below to continue using your dashboard.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <ScrollArea className="flex-1 max-h-[50vh] rounded-md border p-4 bg-muted/30">
+              <div className="prose prose-sm max-w-none">
+                <p className="whitespace-pre-wrap text-sm text-foreground leading-relaxed">
+                  {estate?.rules || 'No rules available.'}
+                </p>
+              </div>
+            </ScrollArea>
+            <AlertDialogFooter className="mt-4">
+              <Button
+                onClick={handleAcceptTerms}
+                disabled={accepting}
+                className="w-full sm:w-auto"
+              >
+                {accepting ? (
+                  <span className="flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    Accepting...
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4" />
+                    Accept & Continue
+                  </span>
+                )}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </main>
     </div>
   )

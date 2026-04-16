@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Fix email delivery, password setup flow, auth flow, add test-email endpoint, add debug logging, and fail-safe email handling for ElectronyOS."
+user_problem_statement: "Implement user terms acceptance (estate rules) system for ElectronyOS. Residents must accept estate rules before accessing dashboard. Admin excluded. If admin updates rules, users must re-accept."
 
 backend:
   - task: "GET /api/superadmin/requests - List all estate requests"
@@ -217,6 +217,18 @@ frontend:
           agent: "main"
           comment: "No changes made to frontend."
 
+  - task: "Resident Terms Acceptance Modal"
+    implemented: true
+    working: "NA"
+    file: "app/resident/dashboard/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "NEW: Added terms acceptance modal to resident dashboard. Uses AlertDialog (non-dismissable). Checks profile.last_terms_seen vs estate.rules_updated_at. Admin excluded. Updates profiles table on accept (terms_accepted, terms_accepted_at, last_terms_seen). No new API routes - uses Supabase client directly."
+
 metadata:
   created_by: "main_agent"
   version: "3.0"
@@ -224,13 +236,14 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "Resident Terms Acceptance Modal"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
 agent_communication:
     - agent: "main"
-      message: "Fixed email+auth flow. Changes: (1) Restored .env with all Supabase+Resend keys, (2) Added email_confirm:true to both createUser calls so users can login immediately, (3) Made email sending fail-safe with try/catch, (4) Added comprehensive [AdminUsers] and [Approve] debug logging, (5) Created /api/test-email endpoint (GET+POST), (6) Updated lib/email.js to return result object. NOTE: Resend is on sandbox - only edwardzada7@gmail.com can receive emails. Test against localhost:3000. Supabase admin client needs SUPABASE_SERVICE_ROLE_KEY which is in .env."
+      message: "Implemented resident terms acceptance modal in app/resident/dashboard/page.js. Changes: (1) Added AlertDialog import and ScrollArea, (2) Added showTermsModal/accepting states, (3) Added useEffect that checks profile.role !== admin AND (last_terms_seen null OR rules_updated_at > last_terms_seen), (4) Added handleAcceptTerms that updates profiles table with terms_accepted/terms_accepted_at/last_terms_seen, (5) Added non-dismissable AlertDialog with scrollable estate rules content and Accept button. No new API routes - uses Supabase client directly. No backend changes."
     - agent: "testing"
-      message: "BACKEND TESTING COMPLETE: All 7 backend endpoints tested successfully. ✅ GET/POST /api/test-email working (sandbox email validation correct), ✅ GET /api/superadmin/requests working (no-cache headers), ✅ POST /api/estate-requests working (validation + duplicate detection), ✅ POST /api/superadmin/requests/approve working (creates user/estate/profile, email fails gracefully), ✅ POST /api/superadmin/requests/reject working (validation + status checks), ✅ POST /api/admin/users working (both resident/security roles, requires valid estate_id). Email sending fails for non-sandbox emails as expected (Resend sandbox mode). All core functionality working correctly."
+      message: "SANITY CHECK COMPLETE: Performed quick backend API verification after frontend-only changes. All 3 critical endpoints tested and working: (1) GET /api/test-email?email=edwardzada7@gmail.com - SUCCESS with messageId, (2) GET /api/superadmin/requests - SUCCESS returning 16 estate requests, (3) POST /api/estate-requests with empty body - SUCCESS returning 400 validation error as expected. No backend issues detected. Frontend terms modal ready for testing."
