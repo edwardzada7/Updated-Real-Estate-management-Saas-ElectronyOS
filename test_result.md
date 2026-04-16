@@ -204,6 +204,18 @@ backend:
           agent: "testing"
           comment: "TESTED: Email helper working correctly. Sends successfully to sandbox email (edwardzada7@gmail.com) with proper messageId. Correctly fails for non-sandbox emails with clear error message. Proper logging and error handling implemented. RESEND_API_KEY validation working."
 
+  - task: "GET /api/admin/export - CSV export for admin charges"
+    implemented: true
+    working: "NA"
+    file: "app/api/admin/export/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "NEW: CSV export endpoint. Verifies admin auth via Supabase session cookies, fetches charges filtered by estate_id, returns CSV with headers: Title,Amount,Status,Created Date,Due Date. Returns 401 for unauthenticated, 403 for non-admin."
+
 frontend:
   - task: "Superadmin requests page at /superadmin/requests"
     implemented: true
@@ -273,15 +285,11 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Resident Terms Acceptance Modal"
+    - "GET /api/admin/export - CSV export for admin charges"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
 agent_communication:
     - agent: "main"
-      message: "Implemented resident terms acceptance modal in app/resident/dashboard/page.js. Changes: (1) Added AlertDialog import and ScrollArea, (2) Added showTermsModal/accepting states, (3) Added useEffect that checks profile.role !== admin AND (last_terms_seen null OR rules_updated_at > last_terms_seen), (4) Added handleAcceptTerms that updates profiles table with terms_accepted/terms_accepted_at/last_terms_seen, (5) Added non-dismissable AlertDialog with scrollable estate rules content and Accept button. No new API routes - uses Supabase client directly. No backend changes."
-    - agent: "testing"
-      message: "SANITY CHECK COMPLETE: Performed quick backend API verification after frontend-only changes. All 3 critical endpoints tested and working: (1) GET /api/test-email?email=edwardzada7@gmail.com - SUCCESS with messageId, (2) GET /api/superadmin/requests - SUCCESS returning 16 estate requests, (3) POST /api/estate-requests with empty body - SUCCESS returning 400 validation error as expected. No backend issues detected. Frontend terms modal ready for testing."
-    - agent: "testing"
-      message: "SECOND SANITY CHECK COMPLETE: Re-verified all 3 backend endpoints after frontend changes. All tests PASSED: (1) GET /api/test-email - returns success=true with messageId 14b295e7-0ba4-4d1a-96b7-d245a52a98a2, (2) GET /api/superadmin/requests - returns 16 estate requests in proper format, (3) POST /api/estate-requests with empty body - correctly returns 400 'Estate name is required'. Backend APIs fully functional. No issues detected from frontend-only changes."
+      message: "Added CSV export feature. (1) Created GET /api/admin/export route that verifies admin auth via Supabase cookies, fetches charges by estate_id, returns CSV file. (2) Added 'Download Report' button to admin dashboard near Financial Insights section. The export endpoint returns 401 for unauthenticated requests, 403 for non-admin users. Test at http://localhost:3000/api/admin/export - without auth should return 401."

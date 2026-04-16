@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock, Eye, EyeOff, TrendingUp, Percent } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock, Eye, EyeOff, TrendingUp, Percent, Download } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
@@ -537,6 +537,20 @@ export default function AdminDashboard() {
         </div>
 
         {/* Financial Insights Cards */}
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold flex items-center gap-2">
+            <BarChart3 className="h-5 w-5" />
+            Financial Insights
+          </h3>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open('/api/admin/export', '_blank')}
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Download Report
+          </Button>
+        </div>
         <div className="grid gap-6 md:grid-cols-3 mb-8">
           <Card className="rounded-2xl shadow-md card-hover border-0 border-l-4 border-l-green-500">
             <CardHeader className="pb-2">
