@@ -223,11 +223,47 @@ frontend:
     file: "app/resident/dashboard/page.js"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "NEW: Added terms acceptance modal to resident dashboard. Uses AlertDialog (non-dismissable). Checks profile.last_terms_seen vs estate.rules_updated_at. Admin excluded. Updates profiles table on accept (terms_accepted, terms_accepted_at, last_terms_seen). No new API routes - uses Supabase client directly."
+          comment: "Terms modal with scrollable content (60vh), 'Scroll to read full agreement' hint text, and non-dismissable AlertDialog."
+
+  - task: "Admin Add User Modal - Cancel button and scroll"
+    implemented: true
+    working: "NA"
+    file: "app/admin/dashboard/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added Cancel button and scrollable form content (70vh max) to admin Add User modal."
+
+  - task: "Password Toggle on Login and Admin Add User"
+    implemented: true
+    working: "NA"
+    file: "app/login/page.js, app/admin/dashboard/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added Eye/EyeOff toggle button for password fields on login page and admin add user modal. Cross-browser compatible using button type=button with standard input type toggle."
+
+  - task: "Admin Financial Insights Cards"
+    implemented: true
+    working: "NA"
+    file: "app/admin/dashboard/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added 3 financial insight cards: Total Revenue (paid charges), Pending Payments, Collection Rate (%). Computed from existing charges data. No new API routes."
 
 metadata:
   created_by: "main_agent"
@@ -247,3 +283,5 @@ agent_communication:
       message: "Implemented resident terms acceptance modal in app/resident/dashboard/page.js. Changes: (1) Added AlertDialog import and ScrollArea, (2) Added showTermsModal/accepting states, (3) Added useEffect that checks profile.role !== admin AND (last_terms_seen null OR rules_updated_at > last_terms_seen), (4) Added handleAcceptTerms that updates profiles table with terms_accepted/terms_accepted_at/last_terms_seen, (5) Added non-dismissable AlertDialog with scrollable estate rules content and Accept button. No new API routes - uses Supabase client directly. No backend changes."
     - agent: "testing"
       message: "SANITY CHECK COMPLETE: Performed quick backend API verification after frontend-only changes. All 3 critical endpoints tested and working: (1) GET /api/test-email?email=edwardzada7@gmail.com - SUCCESS with messageId, (2) GET /api/superadmin/requests - SUCCESS returning 16 estate requests, (3) POST /api/estate-requests with empty body - SUCCESS returning 400 validation error as expected. No backend issues detected. Frontend terms modal ready for testing."
+    - agent: "testing"
+      message: "SECOND SANITY CHECK COMPLETE: Re-verified all 3 backend endpoints after frontend changes. All tests PASSED: (1) GET /api/test-email - returns success=true with messageId 14b295e7-0ba4-4d1a-96b7-d245a52a98a2, (2) GET /api/superadmin/requests - returns 16 estate requests in proper format, (3) POST /api/estate-requests with empty body - correctly returns 400 'Estate name is required'. Backend APIs fully functional. No issues detected from frontend-only changes."

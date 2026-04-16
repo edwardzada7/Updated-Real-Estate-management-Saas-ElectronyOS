@@ -978,13 +978,14 @@ export default function ResidentDashboard() {
                 Please review and accept the estate rules and terms below to continue using your dashboard.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <ScrollArea className="flex-1 max-h-[50vh] rounded-md border p-4 bg-muted/30">
+            <p className="text-xs text-muted-foreground italic">Scroll to read full agreement</p>
+            <div className="flex-1 rounded-md border p-4 bg-muted/30 overflow-y-auto" style={{ maxHeight: '60vh' }}>
               <div className="prose prose-sm max-w-none">
                 <p className="whitespace-pre-wrap text-sm text-foreground leading-relaxed">
                   {estate?.rules || 'No rules available.'}
                 </p>
               </div>
-            </ScrollArea>
+            </div>
             <AlertDialogFooter className="mt-4">
               <Button
                 onClick={handleAcceptTerms}

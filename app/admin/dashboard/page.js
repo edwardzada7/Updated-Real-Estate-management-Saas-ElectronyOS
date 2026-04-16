@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock, Eye, EyeOff, TrendingUp, Percent } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 
 export default function AdminDashboard() {
@@ -36,6 +36,7 @@ export default function AdminDashboard() {
   const [addingUser, setAddingUser] = useState(false)
   const [addUserError, setAddUserError] = useState('')
   const [addUserSuccess, setAddUserSuccess] = useState('')
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false)
 
   // Assign user dialog state
   const [assignUserOpen, setAssignUserOpen] = useState(false)
@@ -60,6 +61,11 @@ export default function AdminDashboard() {
   const [chargeSuccess, setChargeSuccess] = useState('')
   const [chargeError, setChargeError] = useState('')
   const [charges, setCharges] = useState([])
+
+  // Financial insights (computed from charges)
+  const [totalRevenue, setTotalRevenue] = useState(0)
+  const [pendingAmount, setPendingAmount] = useState(0)
+  const [collectionRate, setCollectionRate] = useState(0)
 
   const router = useRouter()
   const supabase = createClient()
@@ -130,10 +136,22 @@ export default function AdminDashboard() {
           .select('*, profiles:user_id(full_name, email)')
           .eq('estate_id', profileData.estate_id)
           .order('created_at', { ascending: false })
-          .limit(50)
 
         if (chargesData) {
           setCharges(chargesData)
+          
+          // Calculate financial insights
+          const paid = chargesData
+            .filter(c => c.status === 'paid')
+            .reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)
+          const pending = chargesData
+            .filter(c => c.status === 'pending')
+            .reduce((sum, c) => sum + (parseFloat(c.amount) || 0), 0)
+          const totalCharged = paid + pending
+          
+          setTotalRevenue(paid)
+          setPendingAmount(pending)
+          setCollectionRate(totalCharged > 0 ? Math.round((paid / totalCharged) * 100) : 0)
         }
       }
     }
@@ -518,6 +536,46 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
+        {/* Financial Insights Cards */}
+        <div className="grid gap-6 md:grid-cols-3 mb-8">
+          <Card className="rounded-2xl shadow-md card-hover border-0 border-l-4 border-l-green-500">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-green-500" />
+                Total Revenue
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-green-600">{formatNaira(totalRevenue)}</div>
+              <p className="text-xs text-muted-foreground mt-1">From paid charges</p>
+            </CardContent>
+          </Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0 border-l-4 border-l-yellow-500">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-yellow-500" />
+                Pending Payments
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-yellow-600">{formatNaira(pendingAmount)}</div>
+              <p className="text-xs text-muted-foreground mt-1">Awaiting payment</p>
+            </CardContent>
+          </Card>
+          <Card className="rounded-2xl shadow-md card-hover border-0 border-l-4 border-l-blue-500">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Percent className="h-4 w-4 text-blue-500" />
+                Collection Rate
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-blue-600">{collectionRate}%</div>
+              <p className="text-xs text-muted-foreground mt-1">Paid vs total charged</p>
+            </CardContent>
+          </Card>
+        </div>
+
         <div className="grid gap-6 lg:grid-cols-2">
           {/* User Management */}
           <Card className="rounded-2xl shadow-md card-hover border-0">
@@ -575,15 +633,15 @@ export default function AdminDashboard() {
                         Add User
                       </Button>
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent className="max-h-[85vh] flex flex-col">
                       <DialogHeader>
                         <DialogTitle>Add New User</DialogTitle>
                         <DialogDescription>
                           Create a new resident or security staff member
                         </DialogDescription>
                       </DialogHeader>
-                      <form onSubmit={handleAddUser}>
-                        <div className="space-y-4 py-4">
+                      <form onSubmit={handleAddUser} className="flex flex-col flex-1 min-h-0">
+                        <div className="space-y-4 py-4 overflow-y-auto pr-1" style={{ maxHeight: '70vh' }}>
                           {addUserError && (
                             <Alert variant="destructive">
                               <AlertDescription>{addUserError}</AlertDescription>
@@ -654,16 +712,30 @@ export default function AdminDashboard() {
                           </div>
                           <div className="space-y-2">
                             <Label>Password</Label>
-                            <Input
-                              type="password"
-                              value={newUserPassword}
-                              onChange={(e) => setNewUserPassword(e.target.value)}
-                              placeholder="Temporary password"
-                              required
-                            />
+                            <div className="relative">
+                              <Input
+                                type={showNewUserPassword ? 'text' : 'password'}
+                                value={newUserPassword}
+                                onChange={(e) => setNewUserPassword(e.target.value)}
+                                placeholder="Temporary password"
+                                required
+                                className="pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowNewUserPassword(!showNewUserPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                                tabIndex={-1}
+                              >
+                                {showNewUserPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
                           </div>
                         </div>
-                        <DialogFooter>
+                        <DialogFooter className="gap-2 pt-4">
+                          <Button type="button" variant="outline" onClick={() => setAddUserOpen(false)}>
+                            Cancel
+                          </Button>
                           <Button type="submit" disabled={addingUser}>
                             {addingUser ? 'Adding...' : 'Add User'}
                           </Button>
