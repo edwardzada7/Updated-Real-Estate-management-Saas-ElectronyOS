@@ -25,7 +25,7 @@ export default function Logo({ size = 'default', showTagline = false, className 
       </div>
       {showTagline && (
         <p className="text-xs text-gray-400 mt-1 ml-10 tracking-wide">
-          Total Control for Modern Property Management.
+          Smart Estate Management System.
         </p>
       )}
     </div>
