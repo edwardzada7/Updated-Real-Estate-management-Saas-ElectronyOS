@@ -2,51 +2,88 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Mail, CheckCircle, AlertCircle } from 'lucide-react'
+import Logo from '@/components/logo'
 
-export default function ForgotPassword() {
+export default function ForgotPasswordPage() {
+  const supabase = createClient()
+
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
-  const supabase = createClient()
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
 
   const handleReset = async (e) => {
     e.preventDefault()
     setLoading(true)
+    setError('')
+    setMessage('')
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://app.electrony.xyz/reset-password',
+      redirectTo: `${window.location.origin}/reset-password`,
     })
 
     if (error) {
-      alert(error.message)
+      setError(error.message)
     } else {
-      alert('Password reset link sent to your email')
+      setMessage('Check your email and click the link to proceed.')
     }
 
     setLoading(false)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <form onSubmit={handleReset} className="w-full max-w-md space-y-4 border p-6 rounded-lg shadow">
-        <h2 className="text-xl font-bold text-center">Forgot Password</h2>
+    <div className="min-h-screen flex items-center justify-center auth-bg p-4">
+      <div className="w-full max-w-md animate-slide-up">
+        
+        {/* Logo */}
+        <div className="flex justify-center mb-8">
+          <Logo size="lg" showTagline={true} />
+        </div>
 
-        <input
-          type="email"
-          placeholder="Enter your email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full border p-2 rounded"
-          required
-        />
+        <div className="glass-card p-8">
+          <h2 className="text-2xl font-bold text-center mb-2">Forgot Password</h2>
+          <p className="text-center text-gray-500 mb-6">
+            Enter your email to receive a reset link
+          </p>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-black text-white py-2 rounded"
-        >
-          {loading ? 'Sending...' : 'Send Reset Link'}
-        </button>
-      </form>
+          <form onSubmit={handleReset} className="space-y-4">
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {message && (
+              <Alert>
+                <CheckCircle className="h-4 w-4" />
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Sending...' : 'Send Reset Link'}
+            </Button>
+          </form>
+        </div>
+      </div>
     </div>
   )
 }
