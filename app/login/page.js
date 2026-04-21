@@ -168,7 +168,7 @@ function LoginForm() {
               {/* ✅ FORGOT PASSWORD LINK ADDED HERE */}
               <div className="flex justify-end">
                 <Link
-                  href="/reset-password"
+                  href="/forgot-password"
                   className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline"
                 >
                   Forgot Password?
