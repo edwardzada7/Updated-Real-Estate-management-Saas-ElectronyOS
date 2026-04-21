@@ -24,7 +24,6 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const supabase = createClient()
 
-  // Check for error params from middleware redirects
   useEffect(() => {
     const errorParam = searchParams.get('error')
     if (errorParam === 'no-profile') {
@@ -36,7 +35,6 @@ function LoginForm() {
     }
   }, [searchParams])
 
-  // Fetch profile — returns profile or null, no auto-creation
   const getUserProfile = async (userId) => {
     const { data, error } = await supabase
       .from('profiles')
@@ -74,7 +72,6 @@ function LoginForm() {
         const profile = await getUserProfile(data.user.id)
 
         if (!profile) {
-          // Sign out — don't leave a dangling session for a user without a profile
           await supabase.auth.signOut()
           setError('No profile found for this account. Please contact your estate administrator.')
           setLoading(false)
@@ -113,12 +110,10 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center auth-bg p-4 relative overflow-hidden">
-      {/* Animated background orbs */}
       <div className="absolute top-1/4 -left-20 w-72 h-72 bg-indigo-600/20 rounded-full blur-3xl animate-pulse-glow" />
       <div className="absolute bottom-1/4 -right-20 w-72 h-72 bg-cyan-400/15 rounded-full blur-3xl animate-pulse-glow" style={{ animationDelay: '1.5s' }} />
 
       <div className="w-full max-w-md relative z-10 animate-slide-up">
-        {/* Logo */}
         <div className="flex justify-center mb-8">
           <Logo size="lg" showTagline={true} />
         </div>
@@ -169,6 +164,16 @@ function LoginForm() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+
+              {/* ✅ FORGOT PASSWORD LINK ADDED HERE */}
+              <div className="flex justify-end">
+                <Link
+                  href="/reset-password"
+                  className="text-sm text-indigo-600 hover:text-indigo-700 hover:underline"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
             </div>
 
             <Button
@@ -196,6 +201,7 @@ function LoginForm() {
               Request Access
             </Link>
           </p>
+
           <div className="flex items-center justify-center gap-3 mt-4 text-xs text-gray-400">
             <Link href="/terms" className="hover:text-indigo-500 hover:underline transition-colors">
               Terms of Service
