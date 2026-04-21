@@ -2,54 +2,98 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react'
+import Logo from '@/components/logo'
 
-export default function ResetPassword() {
-  const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const router = useRouter()
+export default function ResetPasswordPage() {
   const supabase = createClient()
 
-  const handleReset = async (e) => {
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
+  const handleUpdatePassword = async (e) => {
     e.preventDefault()
     setLoading(true)
+    setError('')
+    setMessage('')
 
     const { error } = await supabase.auth.updateUser({
       password: password,
     })
 
     if (error) {
-      alert(error.message)
+      setError(error.message)
     } else {
-      alert('Password updated successfully')
-      router.push('/login')
+      setMessage('Password updated successfully. You can now login.')
     }
 
     setLoading(false)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <form onSubmit={handleReset} className="w-full max-w-md space-y-4 border p-6 rounded-lg shadow">
-        <h2 className="text-xl font-bold text-center">Reset Password</h2>
+    <div className="min-h-screen flex items-center justify-center auth-bg p-4">
+      <div className="w-full max-w-md animate-slide-up">
 
-        <input
-          type="password"
-          placeholder="Enter new password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full border p-2 rounded"
-          required
-        />
+        {/* Logo */}
+        <div className="flex justify-center mb-8">
+          <Logo size="lg" showTagline={true} />
+        </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-black text-white py-2 rounded"
-        >
-          {loading ? 'Updating...' : 'Update Password'}
-        </button>
-      </form>
+        <div className="glass-card p-8">
+          <h2 className="text-2xl font-bold text-center mb-2">Reset Password</h2>
+          <p className="text-center text-gray-500 mb-6">
+            Enter your new password
+          </p>
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {message && (
+              <Alert>
+                <CheckCircle className="h-4 w-4" />
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-2">
+              <Label>New Password</Label>
+              <div className="relative">
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Updating...' : 'Update Password'}
+            </Button>
+          </form>
+        </div>
+      </div>
     </div>
   )
 }
