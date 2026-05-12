@@ -27,14 +27,20 @@ export async function POST(request) {
     if (!sub) return NextResponse.json({ error: 'No subscription found' }, { status: 404 })
 
     const newStatus = action === 'suspend' ? 'suspended' : 'active'
-    const { data: updated, error } = await admin
+    const { data: updatedRows, error } = await admin
       .from('estate_subscriptions')
-      .update({ status: newStatus })
+      .update({ status: newStatus, updated_at: new Date().toISOString() })
       .eq('id', sub.id)
       .select()
-      .single()
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const updated = Array.isArray(updatedRows) && updatedRows.length > 0 ? updatedRows[0] : null
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'Subscription update returned no rows (possibly RLS or concurrent change)' },
+        { status: 500 },
+      )
+    }
     return NextResponse.json({ success: true, subscription: updated })
   } catch (err) {
     console.error('[superadmin/subscriptions/toggle] error:', err.message)

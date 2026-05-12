@@ -43,9 +43,10 @@ export default function ResidentDashboard() {
   const [generatingCode, setGeneratingCode] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   
-  // Terms acceptance state
+  // Terms acceptance state (versioned via /api/resident/terms/*)
   const [showTermsModal, setShowTermsModal] = useState(false)
   const [accepting, setAccepting] = useState(false)
+  const [termsData, setTermsData] = useState(null) // { latest_version, terms: {title, content, version} }
   
   // Electricity purchase state
   const [electricityAmount, setElectricityAmount] = useState('')
@@ -256,49 +257,52 @@ export default function ResidentDashboard() {
   }, [])
 
   // Check if terms modal should be shown after profile and estate are loaded
+  // NEW: uses versioned terms API for accurate per-version acceptance tracking
   useEffect(() => {
-    if (!profile || !estate) return
-    // Admin users never see the terms modal
-    if (profile.role === 'admin') return
-    // Only show if estate has rules
-    if (!estate.rules) return
+    if (!profile) return
+    if (profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'security') return
 
-    const lastSeen = profile.last_terms_seen ? new Date(profile.last_terms_seen) : null
-    const rulesUpdated = estate.rules_updated_at ? new Date(estate.rules_updated_at) : null
+    let cancelled = false
+    fetch('/api/resident/terms/status', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(b => {
+        if (cancelled) return
+        if (b && b.has_accepted === false && b.terms) {
+          setTermsData(b)
+          setShowTermsModal(true)
+        }
+      })
+      .catch(err => console.error('[Terms] status check failed:', err))
+    return () => { cancelled = true }
+  }, [profile])
 
-    if (!lastSeen || (rulesUpdated && rulesUpdated > lastSeen)) {
-      console.log('[Terms] Showing terms modal:', { lastSeen, rulesUpdated })
-      setShowTermsModal(true)
-    }
-  }, [profile, estate])
-
-  // Handle accepting terms
+  // Handle accepting terms via versioned API
   const handleAcceptTerms = async () => {
+    if (!termsData?.terms?.version) return
     setAccepting(true)
     try {
-      const now = new Date().toISOString()
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          terms_accepted: true,
-          terms_accepted_at: now,
-          last_terms_seen: now,
-        })
-        .eq('id', profile.id)
-
-      if (error) {
-        console.error('[Terms] Error accepting terms:', error)
-        alert('Failed to accept terms. Please try again.')
+      const r = await fetch('/api/resident/terms/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: termsData.terms.version,
+          terms_id: termsData.terms.id || null,
+        }),
+      })
+      const b = await r.json()
+      if (!r.ok) {
+        console.error('[Terms] Accept error:', b.error)
+        alert(b.error || 'Failed to accept terms. Please try again.')
       } else {
-        console.log('[Terms] Terms accepted successfully')
-        // Update local profile state
         setProfile(prev => ({
           ...prev,
           terms_accepted: true,
-          terms_accepted_at: now,
-          last_terms_seen: now,
+          terms_accepted_at: b.accepted_at,
+          terms_accepted_version: b.accepted_version,
+          last_terms_seen: b.accepted_at,
         }))
         setShowTermsModal(false)
+        setTermsData(null)
       }
     } catch (err) {
       console.error('[Terms] Unexpected error:', err)
@@ -518,7 +522,7 @@ export default function ResidentDashboard() {
     <div className="min-h-screen">
       <main className="p-6">
         {/* Status Badge */}
-        <div className="flex items-center gap-3 mb-6">
+        <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
           <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
             userStatus === 'active' 
               ? 'bg-green-100 text-green-800' 
@@ -528,7 +532,9 @@ export default function ResidentDashboard() {
           }`}>
             {userStatus === 'active' ? 'Active' : userStatus === 'grace' ? 'Grace Period' : 'Restricted'}
           </span>
-          <NotificationBell />
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </div>
 
         {/* Restricted User Warning - Past Grace Period */}
@@ -996,23 +1002,30 @@ export default function ResidentDashboard() {
           </div>
         )}
 
-        {/* Terms Acceptance Modal */}
+        {/* Terms Acceptance Modal (versioned) */}
         <AlertDialog open={showTermsModal}>
           <AlertDialogContent className="max-w-lg max-h-[90vh] flex flex-col" onEscapeKeyDown={(e) => e.preventDefault()}>
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2 text-xl">
                 <ShieldCheck className="h-6 w-6 text-primary" />
-                Updated Estate Terms
+                {termsData?.terms?.title || 'Updated Estate Terms'}
+                {termsData?.terms?.version && (
+                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                    v{termsData.terms.version}
+                  </span>
+                )}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Please review and accept the estate rules and terms below to continue using your dashboard.
+                {termsData?.accepted_version
+                  ? `You previously accepted version ${termsData.accepted_version}. The admin has published an updated version — please review and accept to continue.`
+                  : 'Please review and accept the estate rules and terms below to continue using your dashboard.'}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <p className="text-xs text-muted-foreground italic">Scroll to read full agreement</p>
             <div className="flex-1 rounded-md border p-4 bg-muted/30 overflow-y-auto" style={{ maxHeight: '60vh' }}>
               <div className="prose prose-sm max-w-none">
                 <p className="whitespace-pre-wrap text-sm text-foreground leading-relaxed">
-                  {estate?.rules || 'No rules available.'}
+                  {termsData?.terms?.content || estate?.rules || 'No rules available.'}
                 </p>
               </div>
             </div>

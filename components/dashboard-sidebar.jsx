@@ -21,6 +21,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  BarChart3,
+  TrendingDown,
+  ScrollText,
+  Download,
 } from 'lucide-react'
 
 const roleMenus = {
@@ -30,6 +34,11 @@ const roleMenus = {
   ],
   admin: [
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'Finance', href: '/admin/finance', icon: BarChart3 },
+    { label: 'Debtors', href: '/admin/debtors', icon: TrendingDown },
+    { label: 'Subscription', href: '/admin/subscription', icon: Sparkles },
+    { label: 'Estate Terms', href: '/admin/terms', icon: ScrollText },
+    { label: 'Reports', href: '/admin/reports', icon: Download },
   ],
   resident: [
     { label: 'Dashboard', href: '/resident/dashboard', icon: Home },
