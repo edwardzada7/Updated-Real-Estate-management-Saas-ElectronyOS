@@ -54,6 +54,15 @@ export default function ResidentDashboard() {
   const [buyingElectricity, setBuyingElectricity] = useState(false)
   const [showTokenModal, setShowTokenModal] = useState(false)
   const [latestToken, setLatestToken] = useState(null)
+
+  // Feature flags loaded from /api/features/me. Historical data (charges,
+  // tokens, codes) remains visible regardless of these flags; only the
+  // ACTION cards are hidden when their feature is disabled.
+  const [features, setFeatures] = useState({
+    visitor_codes_enabled: true,
+    service_charge_enabled: true,
+    electricity_enabled: true,
+  })
   
   const router = useRouter()
   const supabase = createClient()
@@ -227,6 +236,24 @@ export default function ResidentDashboard() {
 
     fetchData()
   }, [supabase])
+
+  // Load feature flags (separate from estate fetch).
+  useEffect(() => {
+    const loadFeatures = async () => {
+      try {
+        const res = await fetch('/api/features/me', { cache: 'no-store' })
+        if (res.ok) {
+          const body = await res.json()
+          if (body?.features) {
+            setFeatures((prev) => ({ ...prev, ...body.features }))
+          }
+        }
+      } catch (e) {
+        console.warn('[resident] loadFeatures error:', e.message)
+      }
+    }
+    loadFeatures()
+  }, [])
 
   // Check if terms modal should be shown after profile and estate are loaded
   useEffect(() => {
@@ -654,7 +681,8 @@ export default function ResidentDashboard() {
           {/* Resident QR Code */}
           <ResidentQRCode profile={profile} supabase={supabase} onTokenGenerated={handleQRGenerated} />
 
-          {/* Buy Electricity Card */}
+          {/* Buy Electricity Card (gated by electricity_enabled feature flag) */}
+          {features.electricity_enabled && (
           <Card className="rounded-2xl shadow-md card-hover border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -751,8 +779,10 @@ export default function ResidentDashboard() {
               )}
             </CardContent>
           </Card>
+          )}
 
-          {/* Visitor Code Generator Card */}
+          {/* Visitor Code Generator Card (gated by visitor_codes_enabled feature flag) */}
+          {features.visitor_codes_enabled && (
           <Card className={userStatus === 'restricted' ? 'opacity-60' : ''}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -843,6 +873,7 @@ export default function ResidentDashboard() {
               )}
             </CardContent>
           </Card>
+          )}
         </div>
 
         {/* Charges List */}

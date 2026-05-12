@@ -12,8 +12,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock, Eye, EyeOff, TrendingUp, Percent, Download } from 'lucide-react'
+import { Shield, LogOut, Users, Settings, BarChart3, AlertTriangle, UserPlus, Building2, CheckCircle, FileText, Zap, CreditCard, DollarSign, Calendar, Clock, Eye, EyeOff, TrendingUp, Percent, Download, Ban, Sparkles } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
+import SubscriptionFeatures from '@/components/SubscriptionFeatures'
+import AutoBillingSettings from '@/components/AutoBillingSettings'
+import CancelChargeDialog from '@/components/CancelChargeDialog'
 
 export default function AdminDashboard() {
   const [user, setUser] = useState(null)
@@ -66,6 +69,22 @@ export default function AdminDashboard() {
   const [totalRevenue, setTotalRevenue] = useState(0)
   const [pendingAmount, setPendingAmount] = useState(0)
   const [collectionRate, setCollectionRate] = useState(0)
+
+  // Feature flags & subscription gating (loaded from /api/features/me)
+  // Historical data must remain VISIBLE even when a feature is disabled;
+  // only NEW actions get gated.
+  const [features, setFeatures] = useState({
+    visitor_codes_enabled: true,
+    service_charge_enabled: true,
+    electricity_enabled: true,
+    marketplace_enabled: false,
+    community_enabled: false,
+  })
+  const [featuresLoaded, setFeaturesLoaded] = useState(false)
+
+  // Cancel charge dialog state
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [chargeBeingCancelled, setChargeBeingCancelled] = useState(null)
 
   const router = useRouter()
   const supabase = createClient()
@@ -161,6 +180,26 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchData()
   }, [supabase])
+
+  // Load feature flags & subscription gating (separate from estate fetch so it
+  // refreshes when a plan changes).
+  const loadFeatures = async () => {
+    try {
+      const res = await fetch('/api/features/me', { cache: 'no-store' })
+      if (res.ok) {
+        const body = await res.json()
+        if (body?.features) setFeatures((prev) => ({ ...prev, ...body.features }))
+      }
+    } catch (e) {
+      console.warn('[admin] loadFeatures error:', e.message)
+    } finally {
+      setFeaturesLoaded(true)
+    }
+  }
+
+  useEffect(() => {
+    loadFeatures()
+  }, [])
 
   // Add new user (resident or security) via server API route
   const handleAddUser = async (e) => {
@@ -536,6 +575,13 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
+        {/* Subscriptions & Features + Estate Wallet */}
+        {profile?.estate_id && (
+          <div className="mb-8">
+            <SubscriptionFeatures />
+          </div>
+        )}
+
         {/* Financial Insights Cards */}
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -883,6 +929,14 @@ export default function AdminDashboard() {
 
               {/* Electricity Tariff */}
               <div className="space-y-4">
+                {!features.electricity_enabled && (
+                  <Alert className="border-yellow-300 bg-yellow-50">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    <AlertDescription className="text-yellow-800 text-xs">
+                      Electricity module is disabled on your current plan. Past data remains visible.
+                    </AlertDescription>
+                  </Alert>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="tariff" className="flex items-center gap-2">
                     <Zap className="h-4 w-4" />
@@ -899,6 +953,7 @@ export default function AdminDashboard() {
                       value={electricityTariff}
                       onChange={(e) => setElectricityTariff(e.target.value)}
                       className="pl-8"
+                      disabled={!features.electricity_enabled}
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -1018,7 +1073,16 @@ export default function AdminDashboard() {
               <CardDescription>Bill residents for services or fees</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleCreateCharge} className="space-y-4">
+              {!features.service_charge_enabled && (
+                <Alert className="mb-4 border-yellow-300 bg-yellow-50">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                  <AlertDescription className="text-yellow-800">
+                    Service Charges module is disabled on your current plan. You can still view
+                    existing charges below, but new ones cannot be created until you upgrade.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <form onSubmit={handleCreateCharge} className={`space-y-4 ${!features.service_charge_enabled ? 'opacity-60 pointer-events-none' : ''}`} aria-disabled={!features.service_charge_enabled}>
                 {chargeError && (
                   <Alert variant="destructive">
                     <AlertTriangle className="h-4 w-4" />
@@ -1098,7 +1162,7 @@ export default function AdminDashboard() {
                   </div>
                 )}
 
-                <Button type="submit" className="w-full" disabled={creatingCharge}>
+                <Button type="submit" className="w-full" disabled={creatingCharge || !features.service_charge_enabled}>
                   {creatingCharge ? 'Creating...' : 'Create Charge'}
                 </Button>
               </form>
@@ -1122,55 +1186,112 @@ export default function AdminDashboard() {
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                  {charges.map((charge) => (
-                    <div key={charge.id} className="p-4 rounded-lg bg-muted/50 border">
-                      <div className="flex items-start justify-between mb-2">
+                  {charges.map((charge) => {
+                    const isCancelled = charge.cancelled || charge.status === 'cancelled'
+                    const isPaid = charge.status === 'paid'
+                    return (
+                    <div key={charge.id} className={`p-4 rounded-lg border ${isCancelled ? 'bg-gray-50 opacity-80' : 'bg-muted/50'}`}>
+                      <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
                         <div>
-                          <p className="font-medium">{charge.title}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-medium">{charge.title}</p>
+                            {charge.auto_generated && (
+                              <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200">
+                                <Sparkles className="h-3 w-3" />
+                                Auto
+                              </span>
+                            )}
+                          </div>
                           <p className="text-sm text-muted-foreground">
                             {charge.profiles?.full_name || 'Unknown User'}
                           </p>
+                          {isCancelled && charge.cancelled_reason && (
+                            <p className="text-xs text-gray-500 italic mt-1">
+                              Cancelled: {charge.cancelled_reason}
+                            </p>
+                          )}
                         </div>
                         <div className="text-right">
-                          <p className="font-bold text-lg">
+                          <p className={`font-bold text-lg ${isCancelled ? 'line-through text-muted-foreground' : ''}`}>
                             {formatNaira(parseFloat(charge.amount))}
                           </p>
                           <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                            charge.status === 'paid' 
-                              ? 'bg-green-100 text-green-800' 
-                              : 'bg-yellow-100 text-yellow-800'
+                            isPaid
+                              ? 'bg-green-100 text-green-800'
+                              : isCancelled
+                                ? 'bg-gray-200 text-gray-700'
+                                : 'bg-yellow-100 text-yellow-800'
                           }`}>
-                            {charge.status}
+                            {isCancelled ? 'cancelled' : charge.status}
                           </span>
                         </div>
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground border-t pt-2 mt-2">
                         <div>
                           <span className="block font-medium text-foreground">Due Date</span>
-                          {charge.due_date 
-                            ? new Date(charge.due_date).toLocaleDateString() 
+                          {charge.due_date
+                            ? new Date(charge.due_date).toLocaleDateString()
                             : 'N/A'}
                         </div>
                         <div>
                           <span className="block font-medium text-foreground">Grace End</span>
-                          {charge.grace_end_date 
-                            ? new Date(charge.grace_end_date).toLocaleDateString() 
+                          {charge.grace_end_date
+                            ? new Date(charge.grace_end_date).toLocaleDateString()
                             : 'N/A'}
                         </div>
                         <div>
                           <span className="block font-medium text-foreground">Period</span>
-                          {charge.billing_period 
+                          {charge.billing_period
                             ? charge.billing_period.charAt(0).toUpperCase() + charge.billing_period.slice(1)
                             : 'N/A'}
                         </div>
                       </div>
+                      {!isPaid && !isCancelled && (
+                        <div className="mt-2 flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 h-7 text-xs"
+                            onClick={() => { setChargeBeingCancelled(charge); setCancelDialogOpen(true) }}
+                          >
+                            <Ban className="h-3.5 w-3.5 mr-1" />
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </CardContent>
           </Card>
+          {/* Auto-Charge Settings (structure prep only - no cron yet) */}
+          {profile?.estate_id && (
+            <div className="mt-6">
+              <AutoBillingSettings disabled={!features.service_charge_enabled} />
+            </div>
+          )}
         </div>
+
+        {/* Cancel charge dialog (mounted once, controlled) */}
+        <CancelChargeDialog
+          charge={chargeBeingCancelled}
+          open={cancelDialogOpen}
+          onOpenChange={(v) => {
+            setCancelDialogOpen(v)
+            if (!v) setChargeBeingCancelled(null)
+          }}
+          onCancelled={(updatedCharge) => {
+            // Patch the local charges list with the cancelled record.
+            setCharges((prev) =>
+              prev.map((c) => (c.id === updatedCharge.id ? { ...c, ...updatedCharge } : c))
+            )
+            // Re-fetch financial insights since pending dropped.
+            fetchData()
+            setChargeBeingCancelled(null)
+          }}
+        />
       </main>
     </div>
   )

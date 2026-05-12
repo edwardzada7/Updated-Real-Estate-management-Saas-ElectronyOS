@@ -1,0 +1,43 @@
+// POST /api/superadmin/subscriptions/toggle
+// Body: { estate_id, action: 'suspend' | 'activate' }
+import { createAdminClient } from '@/lib/supabase/admin'
+import { NextResponse } from 'next/server'
+
+export const dynamic = 'force-dynamic'
+
+export async function POST(request) {
+  try {
+    const { estate_id, action } = await request.json()
+    if (!estate_id) return NextResponse.json({ error: 'estate_id required' }, { status: 400 })
+    if (!['suspend', 'activate'].includes(action)) {
+      return NextResponse.json({ error: 'invalid action' }, { status: 400 })
+    }
+
+    const admin = createAdminClient()
+
+    // Find latest subscription for the estate.
+    const { data: sub } = await admin
+      .from('estate_subscriptions')
+      .select('*')
+      .eq('estate_id', estate_id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (!sub) return NextResponse.json({ error: 'No subscription found' }, { status: 404 })
+
+    const newStatus = action === 'suspend' ? 'suspended' : 'active'
+    const { data: updated, error } = await admin
+      .from('estate_subscriptions')
+      .update({ status: newStatus })
+      .eq('id', sub.id)
+      .select()
+      .single()
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ success: true, subscription: updated })
+  } catch (err) {
+    console.error('[superadmin/subscriptions/toggle] error:', err.message)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}

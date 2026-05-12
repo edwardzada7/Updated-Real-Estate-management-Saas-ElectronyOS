@@ -20,11 +20,13 @@ import {
   CreditCard,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react'
 
 const roleMenus = {
   superadmin: [
     { label: 'Requests', href: '/superadmin/requests', icon: FileText },
+    { label: 'Subscriptions', href: '/superadmin/subscriptions', icon: Sparkles },
   ],
   admin: [
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },

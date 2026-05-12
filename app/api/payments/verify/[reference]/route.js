@@ -2,6 +2,82 @@ import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { v4 as uuidv4 } from 'uuid'
 
+// Platform fee charged on every successful resident payment (charges + electricity).
+// Net amount goes to estate_wallets.pending_balance — NEVER auto-moved to
+// available_balance. Settlement (manual approval or scheduled) will be added
+// separately. The 1.5% fee is tracked in platform_earnings for revenue reporting.
+const PLATFORM_FEE_RATE = 0.015
+
+async function settlePaymentToEstateWallet(supabase, {
+  estateId,
+  paymentReference,
+  transactionType, // 'charges' | 'electricity'
+  grossAmount,
+}) {
+  if (!estateId || !grossAmount || grossAmount <= 0) return
+
+  const platformFee = Math.round(grossAmount * PLATFORM_FEE_RATE * 100) / 100
+  const netAmount = Math.round((grossAmount - platformFee) * 100) / 100
+
+  // 1. Record the platform_earnings row (table may not yet exist pre-migration).
+  try {
+    const { error: peErr } = await supabase
+      .from('platform_earnings')
+      .insert({
+        estate_id: estateId,
+        payment_reference: paymentReference,
+        transaction_type: transactionType,
+        gross_amount: grossAmount,
+        platform_fee: platformFee,
+        net_amount: netAmount,
+      })
+    if (peErr) {
+      console.warn('[wallet] platform_earnings insert skipped:', peErr.message)
+    } else {
+      console.log('[wallet] platform_earnings recorded:', { grossAmount, platformFee, netAmount })
+    }
+  } catch (e) {
+    console.warn('[wallet] platform_earnings exception:', e.message)
+  }
+
+  // 2. Upsert estate_wallets and add net amount to pending_balance + total_earned.
+  try {
+    const { data: existing } = await supabase
+      .from('estate_wallets')
+      .select('*')
+      .eq('estate_id', estateId)
+      .maybeSingle()
+
+    if (existing) {
+      const newPending = Number(existing.pending_balance || 0) + netAmount
+      const newTotalEarned = Number(existing.total_earned || 0) + netAmount
+      const { error: updErr } = await supabase
+        .from('estate_wallets')
+        .update({
+          pending_balance: newPending,
+          total_earned: newTotalEarned,
+        })
+        .eq('id', existing.id)
+      if (updErr) console.warn('[wallet] update failed:', updErr.message)
+      else console.log('[wallet] credited pending_balance += ', netAmount)
+    } else {
+      const { error: insErr } = await supabase
+        .from('estate_wallets')
+        .insert({
+          estate_id: estateId,
+          available_balance: 0,
+          pending_balance: netAmount,
+          total_earned: netAmount,
+          total_withdrawn: 0,
+        })
+      if (insErr) console.warn('[wallet] insert failed:', insErr.message)
+      else console.log('[wallet] created with pending_balance =', netAmount)
+    }
+  } catch (e) {
+    console.warn('[wallet] settlement exception:', e.message)
+  }
+}
+
 export async function GET(request, { params }) {
   const { reference } = await params
   
@@ -257,6 +333,14 @@ export async function GET(request, { params }) {
         console.log('✅ Notification created')
       }
 
+      // === Wallet settlement: 1.5% fee -> platform_earnings, net -> pending_balance ===
+      await settlePaymentToEstateWallet(supabase, {
+        estateId: profile.estate_id,
+        paymentReference: reference,
+        transactionType: 'electricity',
+        grossAmount: paidAmountNaira,
+      })
+
       console.log('=== Electricity Purchase Complete ===')
 
       return NextResponse.json({
@@ -343,6 +427,14 @@ export async function GET(request, { params }) {
     } else {
       console.log('✓ Payment notification created')
     }
+
+    // === Wallet settlement: 1.5% fee -> platform_earnings, net -> pending_balance ===
+    await settlePaymentToEstateWallet(supabase, {
+      estateId: profile.estate_id,
+      paymentReference: reference,
+      transactionType: 'charges',
+      grossAmount: paidAmountNaira,
+    })
 
     console.log('=== Payment Verification Complete ===')
 
