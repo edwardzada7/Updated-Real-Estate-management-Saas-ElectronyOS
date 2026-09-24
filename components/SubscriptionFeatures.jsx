@@ -67,6 +67,48 @@ export default function SubscriptionFeatures() {
   const [actionError, setActionError] = useState('')
   const [actionSuccess, setActionSuccess] = useState('')
   const [togglingRenew, setTogglingRenew] = useState(false)
+  const [billingPortalOpen, setBillingPortalOpen] = useState(false)
+  const [settlementOpen, setSettlementOpen] = useState(false)
+  const [settlementForm, setSettlementForm] = useState({ amount: '', bank_name: '', account_number: '', account_name: '', note: '' })
+  const [settlementSubmitting, setSettlementSubmitting] = useState(false)
+  const [settlementError, setSettlementError] = useState('')
+  const [settlementSuccess, setSettlementSuccess] = useState('')
+
+  const handleSubmitSettlement = async () => {
+    setSettlementError('')
+    setSettlementSuccess('')
+    const amt = parseFloat(settlementForm.amount)
+    if (!amt || amt <= 0) {
+      setSettlementError('Please enter a valid amount')
+      return
+    }
+    setSettlementSubmitting(true)
+    try {
+      const r = await fetch('/api/admin/settlement-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: amt,
+          bank_name: settlementForm.bank_name,
+          account_number: settlementForm.account_number,
+          account_name: settlementForm.account_name,
+          note: settlementForm.note,
+        }),
+      })
+      const b = await r.json()
+      if (!r.ok) {
+        setSettlementError(b.error || 'Failed to submit')
+      } else {
+        setSettlementSuccess(`Settlement request submitted (status: pending). We will process it shortly.`)
+        setSettlementForm({ amount: '', bank_name: '', account_number: '', account_name: '', note: '' })
+        setTimeout(() => { setSettlementOpen(false); setSettlementSuccess('') }, 2500)
+      }
+    } catch (e) {
+      setSettlementError('Unexpected error')
+    } finally {
+      setSettlementSubmitting(false)
+    }
+  }
 
   const isMobileWrapper = useIsMobileWrapper()
   const showActions = isMobileWrapper === false // true only on confirmed web
@@ -112,6 +154,10 @@ export default function SubscriptionFeatures() {
         setActionSuccess('Subscription updated successfully')
         setUpgradeOpen(false)
         await loadAll()
+        // Broadcast so other components (overview, sidebar, resident cards) refresh
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('subscription:updated'))
+        }
         setTimeout(() => setActionSuccess(''), 3500)
       }
     } catch (e) {
@@ -364,7 +410,7 @@ export default function SubscriptionFeatures() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => alert('Billing portal coming soon')}
+                onClick={() => setBillingPortalOpen(true)}
               >
                 <ExternalLink className="h-4 w-4 mr-2" />
                 Open Billing Portal
@@ -418,13 +464,133 @@ export default function SubscriptionFeatures() {
               variant="outline"
               size="sm"
               className="w-full"
-              onClick={() => alert('Manual settlement approval coming soon')}
+              onClick={() => setSettlementOpen(true)}
             >
               Request Settlement
             </Button>
           )}
         </CardContent>
       </Card>
+
+      {/* Billing Portal coming-soon dialog */}
+      <Dialog open={billingPortalOpen} onOpenChange={setBillingPortalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Billing portal coming soon</DialogTitle>
+            <DialogDescription>
+              A self-service billing portal where you can update payment methods,
+              download invoices and manage your subscription will be available shortly.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="text-sm text-muted-foreground p-3 rounded-lg bg-muted/40 border">
+            <p className="font-medium mb-1">In the meantime:</p>
+            <ul className="list-disc list-inside space-y-1 text-xs">
+              <li>Use the Upgrade Plan button to switch tiers instantly.</li>
+              <li>Toggle Auto-Renew to control monthly billing.</li>
+              <li>Contact support for payment method changes.</li>
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setBillingPortalOpen(false)}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Settlement Request dialog */}
+      <Dialog open={settlementOpen} onOpenChange={(v) => { setSettlementOpen(v); if (!v) { setSettlementError(''); setSettlementSuccess('') } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Request Settlement</DialogTitle>
+            <DialogDescription>
+              Create a settlement request for your estate wallet. Our team will manually
+              review and process the payout to your bank account.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {settlementError && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>{settlementError}</AlertDescription>
+              </Alert>
+            )}
+            {settlementSuccess && (
+              <Alert>
+                <CheckCircle className="h-4 w-4" />
+                <AlertDescription>{settlementSuccess}</AlertDescription>
+              </Alert>
+            )}
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <div className="p-2 rounded bg-green-50 border border-green-100">
+                <p>Available</p>
+                <p className="text-base font-bold text-green-700">{formatNaira(wallet?.available_balance || 0)}</p>
+              </div>
+              <div className="p-2 rounded bg-yellow-50 border border-yellow-100">
+                <p>Pending</p>
+                <p className="text-base font-bold text-yellow-700">{formatNaira(wallet?.pending_balance || 0)}</p>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium">Amount (NGN) *</label>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                value={settlementForm.amount}
+                onChange={(e) => setSettlementForm(f => ({ ...f, amount: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Bank Name</label>
+                <input
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={settlementForm.bank_name}
+                  onChange={(e) => setSettlementForm(f => ({ ...f, bank_name: e.target.value }))}
+                  placeholder="e.g. GTBank"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Account No.</label>
+                <input
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={settlementForm.account_number}
+                  onChange={(e) => setSettlementForm(f => ({ ...f, account_number: e.target.value }))}
+                  placeholder="0123456789"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium">Account Name</label>
+              <input
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                value={settlementForm.account_name}
+                onChange={(e) => setSettlementForm(f => ({ ...f, account_name: e.target.value }))}
+                placeholder="As shown on your bank account"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium">Note (optional)</label>
+              <textarea
+                className="w-full px-3 py-2 rounded-md border bg-background text-sm"
+                rows={2}
+                value={settlementForm.note}
+                onChange={(e) => setSettlementForm(f => ({ ...f, note: e.target.value }))}
+                placeholder="Anything we should know"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettlementOpen(false)} disabled={settlementSubmitting}>Cancel</Button>
+            <Button onClick={handleSubmitSettlement} disabled={settlementSubmitting || !settlementForm.amount}>
+              {settlementSubmitting ? (
+                <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Submitting...</span>
+              ) : 'Submit Request'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

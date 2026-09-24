@@ -26,14 +26,20 @@ export async function POST(request) {
     const admin = createAdminClient()
     await getOrCreateEstateFeatures(admin, estate_id)
 
-    const { data, error } = await admin
+    const { data: rows, error } = await admin
       .from('estate_features')
       .update({ [feature]: !!value })
       .eq('estate_id', estate_id)
       .select()
-      .single()
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const data = Array.isArray(rows) && rows.length > 0 ? rows[0] : null
+    if (!data) {
+      return NextResponse.json(
+        { error: 'No estate_features row to update (possibly RLS or missing initial row)' },
+        { status: 500 },
+      )
+    }
     return NextResponse.json({ success: true, features: data })
   } catch (err) {
     console.error('[superadmin/features] error:', err.message)

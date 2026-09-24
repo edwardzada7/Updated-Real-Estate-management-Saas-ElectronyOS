@@ -239,6 +239,9 @@ export default function ResidentDashboard() {
   }, [supabase])
 
   // Load feature flags (separate from estate fetch).
+  // Also re-loads on window focus and on the global 'subscription:updated'
+  // event so the electricity card / service charge card unlock instantly
+  // when the admin upgrades the plan, without a manual refresh.
   useEffect(() => {
     const loadFeatures = async () => {
       try {
@@ -254,6 +257,14 @@ export default function ResidentDashboard() {
       }
     }
     loadFeatures()
+    const onFocus = () => loadFeatures()
+    const onSub = () => loadFeatures()
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('subscription:updated', onSub)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('subscription:updated', onSub)
+    }
   }, [])
 
   // Check if terms modal should be shown after profile and estate are loaded

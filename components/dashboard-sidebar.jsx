@@ -39,6 +39,7 @@ const roleMenus = {
     { label: 'Subscription', href: '/admin/subscription', icon: Sparkles },
     { label: 'Estate Terms', href: '/admin/terms', icon: ScrollText },
     { label: 'Reports', href: '/admin/reports', icon: Download },
+    { label: 'Manage', href: '/admin/manage', icon: Settings },
   ],
   resident: [
     { label: 'Dashboard', href: '/resident/dashboard', icon: Home },
