@@ -1,8 +1,14 @@
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireSuperadminContext } from '@/lib/server/features'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
   try {
+    // Superadmin only: verify the caller's session and role before any privileged work.
+    const authCtx = await requireSuperadminContext(await createClient())
+    if (authCtx.error) return NextResponse.json({ error: authCtx.error }, { status: authCtx.status })
+
     const { request_id } = await request.json()
 
     if (!request_id) {

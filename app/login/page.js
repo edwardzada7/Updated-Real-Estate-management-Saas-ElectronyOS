@@ -95,6 +95,9 @@ function LoginForm() {
           case 'resident':
             router.push('/resident/dashboard')
             break
+          case 'superadmin':
+            router.push('/superadmin/requests')
+            break
           default:
             await supabase.auth.signOut()
             setError(`Unknown role "${profile.role}". Please contact your estate administrator.`)

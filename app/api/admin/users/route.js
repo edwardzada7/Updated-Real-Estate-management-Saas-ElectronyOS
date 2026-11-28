@@ -1,4 +1,6 @@
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireAdminContext } from '@/lib/server/features'
 import { NextResponse } from 'next/server'
 import { sendWelcomeEmail } from '@/lib/email'
 
@@ -6,17 +8,22 @@ export const dynamic = 'force-dynamic'
 
 export async function POST(request) {
   try {
+    // Only an admin may create users, and only inside their own estate.
+    const ctx = await requireAdminContext(await createClient())
+    if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
+
     const body = await request.json()
     const {
-      email,
       password,
       full_name,
       phone,
       role,
-      estate_id,
       house_number,
       street_name
     } = body
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+    // Never trust a client-supplied estate_id: always use the admin's own estate.
+    const estate_id = ctx.estateId
 
     if (!email || !password || !full_name || !role || !estate_id) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
