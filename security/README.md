@@ -8,7 +8,7 @@ broken superadmin login.
 
 1. **Audit your live Supabase project.** Run `01_audit_queries.sql` (read-only).
    Save the output of query 2: it is your backup of the current policies.
-2. **Install the payment function.** Run `02_payment_hardening.sql`.
+2. **Install the payment function.** Run `02_payment_hardening.sql`. It also adds a `metadata` column to `payments` (your live table lacks it).
 3. **Deploy the new application code** (this patch).
 4. **Tighten the database.** Run `03_rls_policies.sql` *after* step 3. The new
    payment code writes with the server key; the old code wrote with the user's

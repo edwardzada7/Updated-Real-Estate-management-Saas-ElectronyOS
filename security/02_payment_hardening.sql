@@ -18,6 +18,10 @@
 -- Run this BEFORE deploying the new application code. Safe to run twice.
 -- ============================================================================
 
+-- Your live payments table has no metadata column (see audit query 8). The function
+-- stores review reasons and token details there, so add it first. Safe: additive, nullable.
+alter table public.payments add column if not exists metadata jsonb;
+
 create or replace function public.process_successful_payment(
   p_reference text,
   p_user_id   uuid,
@@ -101,8 +105,8 @@ begin
     values (gen_random_uuid(), p_user_id, p_estate_id, p_amount, p_reference, 'success',
             jsonb_build_object('type', 'charges', 'charges_paid', v_count), now());
 
-    insert into public.notifications (user_id, title, message, type, link, metadata, read, created_at)
-    values (p_user_id, 'Payment Successful',
+    insert into public.notifications (id, user_id, title, message, type, link, metadata, read, created_at)
+    values (gen_random_uuid(), p_user_id, 'Payment Successful',
             'Your payment of ' || v_amount_txt || ' was successful',
             'payment', '/resident/dashboard',
             jsonb_build_object('amount', p_amount, 'reference', p_reference, 'charges_paid', v_count),
@@ -121,8 +125,8 @@ begin
 
     v_units := p_amount / p_tariff;
 
-    insert into public.electricity_tokens (user_id, estate_id, amount, units, token)
-    values (p_user_id, p_estate_id, p_amount, v_units, p_token);
+    insert into public.electricity_tokens (id, user_id, estate_id, amount, units, token)
+    values (gen_random_uuid(), p_user_id, p_estate_id, p_amount, v_units, p_token);
 
     insert into public.payments (id, user_id, estate_id, amount, reference, status, metadata, created_at)
     values (gen_random_uuid(), p_user_id, p_estate_id, p_amount, p_reference, 'success',
@@ -130,8 +134,8 @@ begin
                                'tariff', p_tariff),
             now());
 
-    insert into public.notifications (user_id, title, message, type, link, metadata, read, created_at)
-    values (p_user_id, 'Electricity Token Generated',
+    insert into public.notifications (id, user_id, title, message, type, link, metadata, read, created_at)
+    values (gen_random_uuid(), p_user_id, 'Electricity Token Generated',
             'Token: ' || p_token || ' | Units: ' || to_char(v_units, 'FM999990.00')
               || ' | Amount: ' || v_amount_txt,
             'electricity', '/resident/dashboard',
@@ -146,8 +150,8 @@ begin
 
   begin
     insert into public.platform_earnings
-      (estate_id, payment_reference, transaction_type, gross_amount, platform_fee, net_amount)
-    values (p_estate_id, p_reference, p_type, p_amount, v_fee, v_net);
+      (id, estate_id, payment_reference, transaction_type, gross_amount, platform_fee, net_amount)
+    values (gen_random_uuid(), p_estate_id, p_reference, p_type, p_amount, v_fee, v_net);
   exception when undefined_table then
     null;  -- table not created yet in this project: skip, as the old code did
   end;
@@ -162,8 +166,8 @@ begin
 
     if not found then
       insert into public.estate_wallets
-        (estate_id, available_balance, pending_balance, total_earned, total_withdrawn)
-      values (p_estate_id, 0, v_net, v_net, 0);
+        (id, estate_id, available_balance, pending_balance, total_earned, total_withdrawn)
+      values (gen_random_uuid(), p_estate_id, 0, v_net, v_net, 0);
     end if;
   exception when undefined_table then
     null;
