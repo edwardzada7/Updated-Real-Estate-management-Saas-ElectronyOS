@@ -31,6 +31,9 @@ export default function Home() {
           case 'security':
             router.push('/security/scan')
             break
+          case 'superadmin':
+            router.push('/superadmin/requests')
+            break
           default:
             router.push('/resident/dashboard')
         }

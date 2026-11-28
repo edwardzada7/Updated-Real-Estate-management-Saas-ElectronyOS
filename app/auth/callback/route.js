@@ -45,6 +45,9 @@ export async function GET(request) {
           case 'resident':
             redirectPath = '/resident/dashboard'
             break
+          case 'superadmin':
+            redirectPath = '/superadmin/requests'
+            break
           default:
             await supabase.auth.signOut()
             return NextResponse.redirect(`${baseUrl}/login?error=invalid-role`)

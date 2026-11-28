@@ -1,9 +1,19 @@
 import { NextResponse } from 'next/server'
 import { sendWelcomeEmail } from '@/lib/email'
+import { createClient } from '@/lib/supabase/server'
+import { requireSuperadminContext } from '@/lib/server/features'
 
 export const dynamic = 'force-dynamic'
 
+// Debug endpoint: superadmin only (it can send email to any address).
+async function guard() {
+  const ctx = await requireSuperadminContext(await createClient())
+  return ctx.error ? NextResponse.json({ error: ctx.error }, { status: ctx.status }) : null
+}
+
 export async function GET(request) {
+  const denied = await guard()
+  if (denied) return denied
   const { searchParams } = new URL(request.url)
   const email = searchParams.get('email')
 
@@ -49,6 +59,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const denied = await guard()
+  if (denied) return denied
   try {
     const body = await request.json()
     const { email, name, link } = body

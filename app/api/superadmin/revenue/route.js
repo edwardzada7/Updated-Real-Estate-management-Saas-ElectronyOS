@@ -5,7 +5,9 @@
 //   - total_estate_pending: sum of estate_wallets.pending_balance
 //   - total_estate_available: sum of estate_wallets.available_balance
 //   - total_estate_earned: sum of estate_wallets.total_earned
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireSuperadminContext } from '@/lib/server/features'
 import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +15,10 @@ export const revalidate = 0
 
 export async function GET() {
   try {
+    // Superadmin only: verify the caller's session and role before any privileged work.
+    const authCtx = await requireSuperadminContext(await createClient())
+    if (authCtx.error) return NextResponse.json({ error: authCtx.error }, { status: authCtx.status })
+
     const admin = createAdminClient()
 
     const [{ data: payments }, { data: wallets }] = await Promise.all([

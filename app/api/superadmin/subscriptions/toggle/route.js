@@ -1,12 +1,18 @@
 // POST /api/superadmin/subscriptions/toggle
 // Body: { estate_id, action: 'suspend' | 'activate' }
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireSuperadminContext } from '@/lib/server/features'
 import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(request) {
   try {
+    // Superadmin only: verify the caller's session and role before any privileged work.
+    const authCtx = await requireSuperadminContext(await createClient())
+    if (authCtx.error) return NextResponse.json({ error: authCtx.error }, { status: authCtx.status })
+
     const { estate_id, action } = await request.json()
     if (!estate_id) return NextResponse.json({ error: 'estate_id required' }, { status: 400 })
     if (!['suspend', 'activate'].includes(action)) {

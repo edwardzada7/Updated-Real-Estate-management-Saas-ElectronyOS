@@ -1,18 +1,28 @@
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireUserContext, requireAdminContext } from '@/lib/server/features'
 import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-// GET: Fetch announcements for an estate
+// GET: Fetch announcements for the caller's own estate
 export async function GET(request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const estate_id = searchParams.get('estate_id')
-
-    if (!estate_id) {
-      return NextResponse.json({ error: 'estate_id required' }, { status: 400 })
+    const ctx = await requireUserContext(await createClient())
+    if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
+    if (!ctx.estateId) {
+      return NextResponse.json({ error: 'No estate assigned' }, { status: 400 })
     }
+
+    // A caller can only ever read their own estate's announcements. If an
+    // estate_id is supplied it must match.
+    const { searchParams } = new URL(request.url)
+    const requested = searchParams.get('estate_id')
+    if (requested && requested !== ctx.estateId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const estate_id = ctx.estateId
 
     const supabase = createAdminClient()
     const { data, error } = await supabase
@@ -39,10 +49,15 @@ export async function GET(request) {
 // POST: Create a new announcement
 export async function POST(request) {
   try {
-    const { estate_id, title, message } = await request.json()
+    // Only an admin can post, and only to their own estate.
+    const ctx = await requireAdminContext(await createClient())
+    if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
 
-    if (!estate_id || !title || !message) {
-      return NextResponse.json({ error: 'estate_id, title, and message are required' }, { status: 400 })
+    const { title, message } = await request.json()
+    const estate_id = ctx.estateId
+
+    if (!title || !message) {
+      return NextResponse.json({ error: 'title and message are required' }, { status: 400 })
     }
 
     const supabase = createAdminClient()
